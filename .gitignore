@@ -4,3 +4,4 @@
 __pycache__/
 *.pyc
 "@ | Out-File -Encoding utf8 .gitignore
+chart.html
