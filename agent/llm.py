@@ -88,6 +88,20 @@ def ask_for_code(question: str, data_context: str, history: list | None = None,
     return {"code": None, "text": response.text, "tokens": tokens}
 
 
+def summarize_result(question: str, output: str) -> dict:
+    """Second LLM call: turn the raw printed result into a short plain-English answer."""
+    prompt = (
+        f"Question: {question}\n\nResult from the analysis:\n{output[:2000]}\n\n"
+        "Write a 1-3 sentence plain-English answer for a non-technical user. "
+        "Use only numbers that appear in the result. Do not invent anything. "
+        "If the result starts with an 'Assumption:' line, mention that assumption."
+    )
+    response = generate_with_retry(model=MODEL, contents=prompt)
+    usage = response.usage_metadata
+    return {"text": response.text,
+            "tokens": (usage.prompt_token_count, usage.candidates_token_count)}
+
+
 # Test: python -m agent.llm   (run from the project root)
 if __name__ == "__main__":
     import pandas as pd

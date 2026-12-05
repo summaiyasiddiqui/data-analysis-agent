@@ -57,7 +57,12 @@ def render_assistant(m: dict, key: str):
         st.write(m["text"])
     if m.get("error"):
         st.error(f"Sorry, I couldn't answer that. {m['error']}")
-    if m.get("output"):
+    if m.get("insight"):
+        st.write(m["insight"])
+        if m.get("output"):
+            with st.expander("Show raw result"):
+                st.code(m["output"], language=None)
+    elif m.get("output"):
         st.code(m["output"], language=None)
     if m.get("fig_json"):
         st.plotly_chart(pio.from_json(m["fig_json"]), use_container_width=True, key=key)
@@ -128,3 +133,8 @@ if question:  # chat_input returns text only on the run where the user submits
         idx = len(st.session_state.messages)
         render_assistant(msg, key=f"fig-{idx}")
     st.session_state.messages.append(msg)
+    st.caption(
+    "Privacy: your data is processed in this session and not stored. "
+    "Only column names, types, sample rows, summary statistics and the results of "
+    "calculations are sent to the AI model, never the full dataset."
+)
