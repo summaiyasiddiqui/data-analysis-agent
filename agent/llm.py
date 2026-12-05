@@ -28,15 +28,24 @@ RUN_PYTHON = {
 }
 
 
+class LLMError(Exception):
+    """An LLM problem whose message is safe to show to the user."""
+
+
 def generate_with_retry(**kwargs):
-    # 503 means "try again later", so we wait longer after each failure.
     for attempt in range(4):
         try:
             return client.models.generate_content(**kwargs)
         except errors.ServerError:
+            # 503 etc.: temporary, so wait longer after each failure (2s, 4s, 8s).
             if attempt == 3:
-                raise  # give up after 4 tries
-            time.sleep(2 ** (attempt + 1))  # waits 2s, 4s, 8s
+                raise LLMError("The AI service is busy right now. Please try again in a minute.")
+            time.sleep(2 ** (attempt + 1))
+        except errors.ClientError as e:
+            # 4xx errors won't fix themselves, so we don't retry them.
+            if e.code == 429:
+                raise LLMError("The free usage limit was reached. Please wait a minute and try again.")
+            raise LLMError("The AI service rejected the request. Check the API key and model name in .env.")
 
 
 def _history_to_contents(history: list) -> list:

@@ -31,3 +31,16 @@ def test_blocks_dunder_escape():
 def test_timeout():
     r = run_code(df, "while True: pass", timeout=3)
     assert not r["ok"] and "Timed out" in r["error"]
+def test_blocks_socket_import():
+    assert not run_code(df, "import socket")["ok"]
+
+def test_blocks_eval():
+    assert not run_code(df, "print(eval('1+1'))")["ok"]
+
+def test_output_is_capped():
+    r = run_code(df, "print('x' * 100000)")
+    assert r["ok"] and len(r["output"]) <= 5000
+
+def test_changes_do_not_leak_between_runs():
+    run_code(df, "df['a'] = 0")
+    assert df["a"].tolist() == [1, 2, 3]   # the caller's df is untouched

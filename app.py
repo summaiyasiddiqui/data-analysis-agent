@@ -8,6 +8,7 @@ import streamlit as st
 
 from agent.context import build_data_context
 from agent.pipeline import answer_question
+from agent.llm import LLMError
 
 MAX_MB = 20
 
@@ -45,25 +46,25 @@ def answer(question: str, df: pd.DataFrame, context: str, history: list) -> dict
     """One full turn, with automatic retries on code errors."""
     try:
         result = answer_question(question, df, context, history)
+    except LLMError as e:
+        return {"role": "assistant", "notice": str(e)}
     except Exception:
         return {"role": "assistant",
-                "error": "The AI service is busy or unavailable. Please try again in a moment."}
+                "notice": "Something went wrong on our side. Please try again."}
     result["role"] = "assistant"
     return result
 
 
 def render_assistant(m: dict, key: str):
+    if m.get("notice"):
+        st.warning(m["notice"])
     if m.get("text"):
         st.write(m["text"])
     if m.get("error"):
-        st.error(f"Sorry, I couldn't answer that. {m['error']}")
-    if m.get("insight"):
-        st.write(m["insight"])
-        if m.get("output"):
-            with st.expander("Show raw result"):
-                st.code(m["output"], language=None)
-    elif m.get("output"):
-        st.code(m["output"], language=None)
+        st.error("I couldn't get a working answer for that. Try rephrasing, "
+                 "or name the columns you mean.")
+        with st.expander("Technical details"):
+            st.code(m["error"], language=None)
     if m.get("fig_json"):
         st.plotly_chart(pio.from_json(m["fig_json"]), use_container_width=True, key=key)
     if m.get("code"):
