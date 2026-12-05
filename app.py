@@ -7,8 +7,7 @@ import plotly.io as pio
 import streamlit as st
 
 from agent.context import build_data_context
-from agent.executor import run_code
-from agent.llm import ask_for_code
+from agent.pipeline import answer_question
 
 MAX_MB = 20
 
@@ -28,25 +27,29 @@ def load_csv(file_bytes: bytes) -> pd.DataFrame:
     return df.dropna(how="all").dropna(axis=1, how="all")
 
 
-def answer(question: str, df: pd.DataFrame, context: str) -> dict:
-    """One full turn: LLM writes code -> sandbox runs it -> package the result."""
+def build_history(messages: list, max_turns: int = 5) -> list:
+    """Pair each user question with the assistant reply that followed it."""
+    turns, question = [], None
+    for m in messages:
+        if m["role"] == "user":
+            question = m["text"]
+        elif question is not None:
+            turns.append({"question": question, "code": m.get("code"),
+                          "output": m.get("output") or "", "error": m.get("error"),
+                          "text": m.get("text")})
+            question = None
+    return turns[-max_turns:]  # only the last few turns, to limit token cost
+
+
+def answer(question: str, df: pd.DataFrame, context: str, history: list) -> dict:
+    """One full turn, with automatic retries on code errors."""
     try:
-        reply = ask_for_code(question, context)
+        result = answer_question(question, df, context, history)
     except Exception:
         return {"role": "assistant",
                 "error": "The AI service is busy or unavailable. Please try again in a moment."}
-
-    if reply["code"] is None:  # the model declined to write code
-        return {"role": "assistant", "text": reply["text"]}
-
-    result = run_code(df, reply["code"])
-    return {
-        "role": "assistant",
-        "code": reply["code"],
-        "output": result["output"],
-        "fig_json": result["fig_json"],
-        "error": None if result["ok"] else result["error"],
-    }
+    result["role"] = "assistant"
+    return result
 
 
 def render_assistant(m: dict, key: str):
@@ -61,6 +64,8 @@ def render_assistant(m: dict, key: str):
     if m.get("code"):
         with st.expander("Show code"):
             st.code(m["code"], language="python")
+    if m.get("attempts", 1) > 1 and not m.get("error"):
+        st.caption(f"Fixed automatically after {m['attempts'] - 1} retry(ies).")
 
 
 # ---------- upload ----------
@@ -110,13 +115,16 @@ for i, m in enumerate(st.session_state.messages):
 
 question = st.chat_input("Ask a question about your data")
 if question:  # chat_input returns text only on the run where the user submits
+    # Build the history BEFORE adding the new question, so it isn't sent twice.
+    history = build_history(st.session_state.messages)
+
     st.session_state.messages.append({"role": "user", "text": question})
     with st.chat_message("user"):
         st.write(question)
 
     with st.chat_message("assistant"):
         with st.spinner("Thinking..."):
-            msg = answer(question, df, context)
+            msg = answer(question, df, context, history)
         idx = len(st.session_state.messages)
         render_assistant(msg, key=f"fig-{idx}")
     st.session_state.messages.append(msg)

@@ -1,13 +1,14 @@
 # llm.py - the only file that talks to Gemini.
 # If we ever switch providers, this is the only file that changes.
 import os
+import time
+
 from dotenv import load_dotenv
 from google import genai
-from google.genai import types
+from google.genai import errors, types
 
 from agent.prompts import SYSTEM_PROMPT
-import time
-from google.genai import errors
+
 load_dotenv()
 client = genai.Client()
 MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
@@ -26,8 +27,9 @@ RUN_PYTHON = {
     },
 }
 
+
 def generate_with_retry(**kwargs):
-    # 503 means "try again later", so we wait a bit longer after each failure.
+    # 503 means "try again later", so we wait longer after each failure.
     for attempt in range(4):
         try:
             return client.models.generate_content(**kwargs)
@@ -35,14 +37,44 @@ def generate_with_retry(**kwargs):
             if attempt == 3:
                 raise  # give up after 4 tries
             time.sleep(2 ** (attempt + 1))  # waits 2s, 4s, 8s
-def ask_for_code(question: str, data_context: str) -> dict:
-    prompt = f"Data context:\n{data_context}\n\nQuestion: {question}"
 
-    response = client.models.generate_content(
+
+def _history_to_contents(history: list) -> list:
+    """Turn earlier turns into alternating user/model messages."""
+    contents = []
+    for turn in history:
+        contents.append(types.Content(role="user", parts=[types.Part(text=turn["question"])]))
+        if turn.get("code"):
+            note = f"I ran this code:\n{turn['code']}\n"
+            if turn.get("error"):
+                note += f"It failed with: {turn['error']}"
+            else:
+                note += f"Result:\n{(turn.get('output') or '')[:500]}"
+        else:
+            note = turn.get("text") or "(no answer)"
+        contents.append(types.Content(role="model", parts=[types.Part(text=note)]))
+    return contents
+
+
+def ask_for_code(question: str, data_context: str, history: list | None = None,
+                 failures: list | None = None) -> dict:
+    # The data context is stable, so it lives in the system instruction.
+    system = f"{SYSTEM_PROMPT}\n\nData context:\n{data_context}"
+    contents = _history_to_contents(history or [])
+    contents.append(types.Content(role="user", parts=[types.Part(text=question)]))
+
+    # Earlier failed attempts for THIS question: show the model its own code and the error.
+    for f in failures or []:
+        contents.append(types.Content(role="model", parts=[types.Part(
+            text=f"I ran this code:\n{f['code']}\nIt failed with: {f['error']}")]))
+        contents.append(types.Content(role="user", parts=[types.Part(
+            text="That code failed. Fix the problem and call run_python again with corrected code.")]))
+
+    response = generate_with_retry(
         model=MODEL,
-        contents=prompt,
+        contents=contents,
         config=types.GenerateContentConfig(
-            system_instruction=SYSTEM_PROMPT,
+            system_instruction=system,
             tools=[types.Tool(function_declarations=[RUN_PYTHON])],
         ),
     )
@@ -64,11 +96,10 @@ if __name__ == "__main__":
     df = pd.read_csv("sample_data/sales.csv")
     context = build_data_context(df)
 
-    for q in ["What is the total revenue by region?",
-              "Show monthly revenue as a line chart",
-              "Who is the president of France?"]:
-        result = ask_for_code(q, context)
-        print("\nQ:", q)
-        print("CODE:\n", result["code"] if result["code"] else "(none)")
-        print("TEXT:", result["text"])
-        print("TOKENS (in, out):", result["tokens"])
+    first = ask_for_code("What is the total revenue by region?", context)
+    print("CODE 1:\n", first["code"])
+
+    history = [{"question": "What is the total revenue by region?",
+                "code": first["code"], "output": "(result omitted)"}]
+    second = ask_for_code("Now break that down by product", context, history)
+    print("\nCODE 2 (follow-up):\n", second["code"])
