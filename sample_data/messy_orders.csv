@@ -1,0 +1,313 @@
+order_id,order_date,customer,region,amount,status,quantity
+1085,"Aug 26, 2025",Customer_06,North,$453.26,completed,6
+1133,01 Feb 2025,Customer_13,east,1729.70,CANCELLED,6
+1141,18 Apr 2025,Customer_06,north,725.50,COMPLETED,4
+1051,19 Oct 2025,Customer_02,  North ,1523.65,COMPLETED,7
+1272,2025-11-30,Customer_18,South,287.14,COMPLETED,4
+1269,2025-05-18,Customer_16,north,"$1,551.04",completed,1
+1057,21 Aug 2025,Customer_19,east,$299.60,completed,6
+1252,"Dec 11, 2025",Customer_02,EAST,$890.35,  completed ,10
+1091,18 Dec 2025,Customer_15,east,$967.28,COMPLETED,5
+1049,"Nov 13, 2025",Customer_16,East,$540.68,  completed ,6
+1102,"Aug 24, 2025",Customer_06,South,"$1,773.14",COMPLETED,9
+1239,"Apr 09, 2025",Customer_11,East,"$1,610.14",  completed ,4
+1216,2025-03-06,Customer_19,South,77.23,  completed ,5
+1256,"May 09, 2025",Customer_16,north,1450.68,completed,8
+1067,2025-04-24,Customer_13,South,532.29,  completed ,7
+1163,"Nov 25, 2025",Customer_01,  East ,239.24,completed,8
+1296,11 Aug 2025,Customer_16,east,1073.10,completed,10
+1048,"Jan 01, 2025",Customer_10,WEST,988.27,COMPLETED,1
+1285,16 Mar 2025,Customer_05,East,995.45,completed,2
+1277,20 Jan 2025,Customer_12,  North ,"$1,885.75",  cancelled ,2
+1278,"Jul 27, 2025",Customer_16,  North ,$709.38,  cancelled ,2
+1155,19 Oct 2025,Customer_06,NORTH,"$1,637.83",completed,7
+1270,"Sep 13, 2025",Customer_07,East,$715.43,COMPLETED,6
+1294,2025-06-02,Customer_13,South,1423.39,cancelled,2
+1107,2025-06-20,Customer_07,north,$628.11,  cancelled ,4
+1182,26 Dec 2025,Customer_15,East,249.95,cancelled,1
+1124,2025-11-19,Customer_16,east,$851.38,CANCELLED,10
+1271,2025-01-23,Customer_02,NORTH,945.10,cancelled,4
+1157,24 Oct 2025,Customer_13,South,$473.58,completed,10
+1140,"Jul 29, 2025",Customer_15,South,278.73,completed,2
+1260,"Jun 15, 2025",Customer_11,South,297.79,completed,2
+1276,28 Mar 2025,Customer_01,east,203.01,COMPLETED,5
+1025,"Jul 04, 2025",Customer_09,North,$995.64,completed,8
+1034,"Mar 22, 2025",Customer_09,  East ,1304.31,completed,7
+1044,"Aug 28, 2025",Customer_09,SOUTH,"$1,162.24",  completed ,6
+1193,2025-03-06,Customer_05,North,1480.59,completed,10
+1177,"Jul 28, 2025",Customer_18,  North ,"$1,570.13",completed,4
+1198,"Apr 11, 2025",Customer_19,  North ,$990.49,completed,7
+1132,2025-03-05,Customer_11,  North ,87.58,completed,5
+1178,"Oct 31, 2025",Customer_03,WEST,$782.50,COMPLETED,3
+1231,"Nov 03, 2025",Customer_17,NORTH,428.31,completed,8
+1043,2025-01-23,Customer_13,  North ,"$1,872.13",completed,9
+1168,29 Oct 2025,Customer_15,  West ,"$1,191.69",  refunded ,5
+1250,12 Nov 2025,Customer_14,South,$191.72,COMPLETED,9
+1054,"Oct 05, 2025",Customer_16,north,"$1,385.71",COMPLETED,10
+1150,05 Oct 2025,Customer_01,WEST,$844.10,completed,7
+1253,10 May 2025,Customer_13,east,"$1,293.57",  completed ,9
+1254,"Sep 08, 2025",Customer_19,  West ,"$1,967.98",  completed ,8
+1242,2025-08-20,Customer_02,East,171.95,  completed ,4
+1050,05 Apr 2025,Customer_12,  East ,$325.91,  completed ,6
+1022,"Mar 13, 2025",Customer_07,  West ,628.08,COMPLETED,10
+1089,"May 28, 2025",Customer_16,SOUTH,$109.69,completed,5
+1120,05 Feb 2025,Customer_05,West,$639.12,  completed ,1
+1195,2025-09-20,Customer_14,SOUTH,"$1,242.05",completed,2
+1167,2025-07-21,Customer_11,NORTH,436.70,COMPLETED,1
+1047,12 Dec 2025,Customer_14,  North ,$254.50,  completed ,3
+1097,01 Aug 2025,Customer_03,West,$802.58,completed,8
+1299,2025-07-11,Customer_09,  North ,1388.95,completed,3
+1213,10 Jan 2025,Customer_01,NORTH,"$1,140.87",completed,4
+1245,2025-09-13,Customer_15,west,"$1,405.89",completed,5
+1063,2025-02-09,Customer_05,west,$347.53,completed,8
+1116,2025-01-07,Customer_06,SOUTH,941.95,  completed ,2
+1196,2025-01-04,Customer_06,East,$554.11,COMPLETED,2
+1061,12 Feb 2025,Customer_03,east,1153.65,completed,10
+1238,"Jan 22, 2025",Customer_07,South,234.69,completed,8
+1222,08 Sep 2025,Customer_11,South,$447.54,completed,5
+1194,"Sep 20, 2025",Customer_07,  South ,652.70,completed,9
+1279,"Dec 25, 2025",Customer_11,South,1195.50,refunded,3
+1040,"May 05, 2025",Customer_01,  North ,1774.92,completed,7
+1158,"Oct 15, 2025",Customer_17,EAST,226.21,completed,3
+1099,17 Feb 2025,Customer_14,east,$615.21,COMPLETED,5
+1026,29 Dec 2025,Customer_06,West,992.26,COMPLETED,9
+1214,2025-01-29,Customer_07,North,1563.66,completed,2
+1062,14 Oct 2025,Customer_03,  West ,$440.81,completed,1
+1052,"Jun 22, 2025",Customer_08,EAST,639.59,COMPLETED,7
+1185,2025-08-17,Customer_05,East,$673.98,completed,6
+1258,29 Sep 2025,Customer_18,west,1231.55,completed,4
+1100,05 Jan 2025,Customer_16,North,285.11,completed,5
+1012,"Dec 24, 2025",Customer_05,NORTH,612.42,completed,10
+1018,16 Dec 2025,Customer_05,WEST,$120.01,COMPLETED,1
+1135,2025-10-18,Customer_13,north,691.49,  cancelled ,2
+1068,2025-07-01,Customer_08,NORTH,"$1,349.67",  cancelled ,9
+1210,2025-09-30,Customer_20,WEST,"$1,116.70",cancelled,10
+1069,2025-09-06,Customer_07,WEST,1004.19,completed,8
+1244,"Dec 13, 2025",Customer_09,  West ,949.89,  completed ,2
+1234,"Aug 03, 2025",Customer_12,  South ,$625.68,  completed ,9
+1128,30 Aug 2025,Customer_11,  South ,110.21,cancelled,9
+1146,2025-06-03,Customer_07,north,$661.75,COMPLETED,6
+1109,03 May 2025,Customer_08,EAST,$553.20,  completed ,3
+1090,2025-07-31,Customer_11,  South ,"$1,758.85",cancelled,1
+1171,24 May 2025,Customer_04,NORTH,$178.18,refunded,8
+1179,27 May 2025,Customer_10,North,989.73,COMPLETED,3
+1266,06 Dec 2025,Customer_03,EAST,"$1,612.44",refunded,10
+1103,14 Aug 2025,Customer_04,NORTH,216.13,completed,3
+1218,27 Jul 2025,Customer_13,  East ,$781.64,completed,6
+1007,06 May 2025,Customer_08,north,"$1,059.97",  cancelled ,6
+1108,29 Jan 2025,Customer_12,NORTH,$120.54,cancelled,6
+1139,"May 04, 2025",Customer_01,North,1429.43,  completed ,8
+1156,2025-02-14,Customer_03,WEST,$483.00,COMPLETED,2
+1186,2025-04-18,Customer_10,EAST,"$1,041.43",  completed ,10
+1142,2025-04-13,Customer_07,east,1303.44,REFUNDED,1
+1038,2025-12-15,Customer_01,East,$828.96,completed,7
+1118,05 Jan 2025,Customer_06,  North ,$990.02,completed,6
+1237,"Apr 17, 2025",Customer_08,  North ,"$1,957.12",completed,2
+1072,2025-05-21,Customer_15,NORTH,1870.49,refunded,9
+1019,"Dec 01, 2025",Customer_06,West,"$1,117.72",  completed ,2
+1261,"Aug 29, 2025",Customer_09,east,$555.29,  completed ,8
+1094,26 Oct 2025,Customer_07,EAST,355.32,COMPLETED,9
+1282,"Oct 21, 2025",Customer_09,  East ,$621.03,  refunded ,6
+1003,2025-05-21,Customer_15,west,"$1,701.10",completed,2
+1096,"Apr 07, 2025",Customer_16,south,"$1,991.29",completed,4
+1162,2025-02-19,Customer_01,EAST,,COMPLETED,7
+1024,"Sep 03, 2025",Customer_14,north,969.53,refunded,3
+1004,"Aug 10, 2025",Customer_09,West,"$1,567.62",completed,3
+1056,10 Aug 2025,Customer_07,East,$598.77,completed,8
+1224,08 May 2025,Customer_17,  West ,486.75,completed,7
+1032,"Sep 13, 2025",Customer_06,South,1328.77,completed,9
+1085,"Aug 26, 2025",Customer_06,North,$453.26,completed,6
+1076,"Mar 03, 2025",Customer_04,NORTH,$708.40,  completed ,3
+1029,24 Dec 2025,Customer_07,SOUTH,"$1,442.21",completed,8
+1084,2025-03-12,Customer_05,North,"$1,590.78",COMPLETED,8
+1287,25 May 2025,Customer_14,north,789.42,completed,6
+1027,"Nov 05, 2025",Customer_03,North,712.08,cancelled,1
+1283,"Oct 14, 2025",Customer_17,West,41.95,completed,2
+1046,"Jun 10, 2025",Customer_19,  South ,$832.30,completed,4
+1197,"Dec 17, 2025",Customer_03,south,"$1,252.97",completed,6
+1160,06 Jan 2025,Customer_16,WEST,481.87,  cancelled ,4
+1228,2025-05-18,Customer_06,WEST,"$1,770.22",  completed ,8
+1291,24 Oct 2025,Customer_09,  North ,$602.90,completed,3
+1192,2025-10-10,Customer_12,east,962.77,COMPLETED,10
+1026,29 Dec 2025,Customer_06,West,992.26,COMPLETED,9
+1187,25 Mar 2025,Customer_02,NORTH,1509.95,COMPLETED,10
+1086,03 Dec 2025,Customer_09,NORTH,94.46,completed,4
+1110,"Aug 04, 2025",Customer_02,South,1137.62,completed,10
+1080,2025-04-11,Customer_17,EAST,"$1,873.09",completed,9
+1075,17 Oct 2025,Customer_19,  South ,"$1,126.03",cancelled,1
+1041,03 Dec 2025,Customer_12,South,"$1,070.30",COMPLETED,10
+1300,"Apr 12, 2025",Customer_18,SOUTH,773.72,  completed ,5
+1274,"May 17, 2025",Customer_04,  South ,1827.78,  refunded ,2
+1200,"Oct 24, 2025",Customer_19,  North ,273.53,cancelled,1
+1203,19 May 2025,Customer_02,NORTH,$360.12,  completed ,10
+1201,2025-04-17,Customer_18,North,$787.66,COMPLETED,7
+1226,2025-08-06,Customer_12,  South ,875.21,  completed ,1
+1249,"Jun 03, 2025",Customer_02,East,433.65,CANCELLED,3
+1154,"Oct 21, 2025",Customer_06,  East ,"$1,254.34",COMPLETED,5
+1280,2025-01-11,Customer_20,  North ,600.06,completed,7
+1164,2025-09-13,Customer_06,East,1319.86,refunded,4
+1293,25 Jul 2025,Customer_17,WEST,"$1,528.46",cancelled,5
+1035,06 Apr 2025,Customer_17,SOUTH,"$1,485.53",completed,2
+1212,2025-05-11,Customer_09,south,"$1,127.13",refunded,9
+1230,2025-10-08,Customer_08,SOUTH,$433.77,COMPLETED,3
+1088,"Sep 17, 2025",Customer_19,  East ,"$1,783.83",completed,6
+1098,"Aug 20, 2025",Customer_12,  East ,"$1,383.18",  completed ,6
+1115,25 Mar 2025,Customer_04,north,673.67,COMPLETED,8
+1202,"Dec 31, 2025",Customer_10,east,1579.23,COMPLETED,3
+1227,"Apr 23, 2025",Customer_08,SOUTH,1993.91,COMPLETED,1
+1183,28 Sep 2025,Customer_06,west,1012.01,REFUNDED,10
+1169,26 Apr 2025,Customer_19,EAST,"$1,378.23",completed,6
+1105,2025-08-07,Customer_20,south,"$1,094.48",  completed ,6
+1241,"Oct 21, 2025",Customer_11,  West ,1453.90,REFUNDED,4
+1010,2025-08-19,Customer_13,SOUTH,"$1,792.50",COMPLETED,9
+1130,17 Jan 2025,Customer_20,west,"$1,452.10",completed,9
+1017,"Sep 13, 2025",Customer_09,  West ,"$1,425.19",completed,2
+1078,2025-08-23,Customer_13,north,"$1,919.92",completed,2
+1153,"Jun 25, 2025",Customer_13,west,,completed,8
+1055,"Nov 24, 2025",Customer_02,south,$784.14,  refunded ,9
+1020,"Sep 04, 2025",Customer_20,north,$709.62,  completed ,4
+1292,2025-03-11,Customer_11,north,1842.83,COMPLETED,5
+1152,"Nov 22, 2025",Customer_18,South,1571.73,  cancelled ,8
+1002,"Oct 13, 2025",Customer_01,east,332.18,  cancelled ,1
+1175,20 Mar 2025,Customer_09,north,$239.00,COMPLETED,9
+1131,31 Jul 2025,Customer_19,  West ,$445.67,  completed ,5
+1001,"Apr 21, 2025",Customer_08,west,"$1,914.91",cancelled,9
+1101,"Jan 09, 2025",Customer_20,South,"$1,958.59",  completed ,6
+1172,2025-08-22,Customer_06,  East ,1451.15,refunded,1
+1220,2025-06-22,Customer_03,South,$955.12,completed,8
+1281,10 Aug 2025,Customer_14,west,696.15,  completed ,8
+1144,07 Mar 2025,Customer_11,West,32.55,completed,1
+1199,"Sep 25, 2025",Customer_02,North,$855.39,REFUNDED,4
+1060,"Mar 11, 2025",Customer_08,  South ,48.72,  completed ,4
+1149,26 Mar 2025,Customer_14,  West ,1668.38,COMPLETED,8
+1013,"Mar 30, 2025",Customer_15,East,26.61,completed,3
+1122,04 May 2025,Customer_10,north,"$1,352.86",completed,2
+1137,2025-11-22,Customer_04,  West ,468.22,REFUNDED,4
+1240,2025-10-07,Customer_15,NORTH,$930.73,completed,9
+1275,"Jan 08, 2025",Customer_06,WEST,"$1,592.10",COMPLETED,8
+1058,"Jun 07, 2025",Customer_17,north,715.86,  refunded ,8
+1123,"Sep 20, 2025",Customer_19,south,$252.78,completed,6
+1262,15 Jul 2025,Customer_10,  South ,"$1,210.35",COMPLETED,2
+1235,13 Jul 2025,Customer_06,North,$788.94,completed,3
+1064,10 Mar 2025,Customer_09,NORTH,$323.47,  refunded ,10
+1288,12 Oct 2025,Customer_16,  West ,"$1,957.84",  completed ,7
+1223,"Jan 11, 2025",Customer_15,EAST,$527.35,COMPLETED,3
+1212,2025-05-11,Customer_09,south,"$1,127.13",refunded,9
+1125,2025-09-05,Customer_13,South,$595.82,  completed ,1
+1016,11 Feb 2025,Customer_17,NORTH,878.78,completed,8
+1289,2025-07-14,Customer_13,North,1442.45,completed,5
+1011,15 Aug 2025,Customer_10,west,,completed,2
+1243,"Jul 30, 2025",Customer_07,  West ,"$1,059.25",refunded,10
+1265,14 Jan 2025,Customer_19,  East ,"$1,387.86",COMPLETED,2
+1170,"Sep 09, 2025",Customer_19,south,$54.91,completed,2
+1037,"Jun 19, 2025",Customer_07,  East ,1585.92,completed,4
+1247,"Sep 08, 2025",Customer_17,NORTH,"$1,874.92",  completed ,3
+1005,20 Jun 2025,Customer_09,  West ,384.32,COMPLETED,4
+1225,"Sep 13, 2025",Customer_05,EAST,"$1,446.34",  completed ,1
+1093,2025-02-13,Customer_03,West,$517.41,COMPLETED,4
+1117,30 May 2025,Customer_19,SOUTH,97.81,completed,4
+1059,"Jan 20, 2025",Customer_02,WEST,1117.27,  cancelled ,8
+1023,"Oct 04, 2025",Customer_04,West,"$1,337.11",completed,7
+1082,2025-01-06,Customer_14,SOUTH,"$1,302.16",  completed ,8
+1053,25 Aug 2025,Customer_18,East,1914.15,completed,10
+1290,"Jan 08, 2025",Customer_12,WEST,"$1,506.40",completed,6
+1014,"Jun 04, 2025",Customer_20,East,"$1,939.12",COMPLETED,8
+1202,"Dec 31, 2025",Customer_10,east,1579.23,COMPLETED,3
+1161,2025-11-08,Customer_11,West,"$1,633.00",CANCELLED,9
+1073,2025-12-10,Customer_11,south,421.96,  completed ,1
+1178,"Oct 31, 2025",Customer_03,WEST,$782.50,COMPLETED,3
+1021,"Nov 22, 2025",Customer_04,East,1111.88,  completed ,4
+1112,"Apr 26, 2025",Customer_07,WEST,$58.57,COMPLETED,10
+1036,2025-03-09,Customer_01,west,"$1,292.66",completed,7
+1071,2025-06-26,Customer_05,NORTH,"$1,922.30",cancelled,6
+1208,"Feb 11, 2025",Customer_11,NORTH,"$1,032.27",completed,9
+1221,"Dec 24, 2025",Customer_15,  East ,"$1,421.17",COMPLETED,7
+1121,24 Apr 2025,Customer_03,north,1130.94,  completed ,4
+1217,08 Apr 2025,Customer_07,  West ,1861.31,COMPLETED,3
+1030,08 Nov 2025,Customer_02,SOUTH,"$1,272.57",cancelled,7
+1267,2025-11-23,Customer_15,  North ,596.27,completed,5
+1189,2025-03-23,Customer_19,  North ,516.96,COMPLETED,8
+1286,2025-08-31,Customer_15,  East ,1314.63,  cancelled ,5
+1070,21 Jul 2025,Customer_08,West,$722.14,refunded,3
+1181,15 Dec 2025,Customer_01,NORTH,185.51,completed,1
+1151,2025-07-02,Customer_12,SOUTH,"$1,068.77",completed,1
+1251,28 Dec 2025,Customer_17,  South ,"$1,084.71",  cancelled ,5
+1295,2025-02-11,Customer_20,West,$116.14,completed,9
+1248,05 Jun 2025,Customer_07,EAST,,completed,7
+1166,28 Apr 2025,Customer_02,NORTH,"$1,849.49",completed,10
+1127,25 Mar 2025,Customer_15,  South ,"$1,202.60",completed,10
+1297,29 Nov 2025,Customer_20,EAST,$74.80,refunded,4
+1219,08 Mar 2025,Customer_08,  East ,$989.47,completed,2
+1249,"Jun 03, 2025",Customer_02,East,433.65,CANCELLED,3
+1065,2025-03-24,Customer_08,south,$593.19,completed,6
+1264,2025-09-05,Customer_07,South,,completed,9
+1215,2025-02-02,Customer_15,  South ,$629.79,cancelled,10
+1273,2025-04-07,Customer_11,West,1570.99,  completed ,3
+1135,2025-10-18,Customer_13,north,691.49,  cancelled ,2
+1129,27 Sep 2025,Customer_13,WEST,"$1,037.30",completed,8
+1083,07 Apr 2025,Customer_08,SOUTH,"$1,101.92",refunded,6
+1263,06 Oct 2025,Customer_04,East,$488.03,  completed ,1
+1176,2025-11-30,Customer_01,  South ,$406.81,COMPLETED,5
+1143,2025-08-28,Customer_08,NORTH,$538.47,completed,4
+1134,"May 19, 2025",Customer_06,  West ,"$1,709.40",cancelled,6
+1173,"Aug 28, 2025",Customer_01,WEST,"$1,031.30",  completed ,4
+1077,"Jun 24, 2025",Customer_05,  East ,749.43,cancelled,8
+1033,13 Oct 2025,Customer_13,west,413.90,  completed ,4
+1032,"Sep 13, 2025",Customer_06,South,1328.77,completed,9
+1233,"Oct 19, 2025",Customer_18,WEST,"$1,302.23",  completed ,7
+1236,03 Aug 2025,Customer_01,East,52.04,completed,10
+1188,14 Nov 2025,Customer_06,East,1733.36,completed,10
+1174,2025-08-08,Customer_08,  East ,"$1,363.21",COMPLETED,10
+1284,2025-06-28,Customer_18,north,1124.89,completed,5
+1039,"May 23, 2025",Customer_02,SOUTH,"$1,981.95",  completed ,1
+1015,2025-12-12,Customer_07,East,"$1,924.58",completed,7
+1095,21 Nov 2025,Customer_14,west,1055.68,completed,2
+1017,"Sep 13, 2025",Customer_09,  West ,"$1,425.19",completed,2
+1218,27 Jul 2025,Customer_13,  East ,$781.64,completed,6
+1079,17 Apr 2025,Customer_10,south,"$1,192.39",COMPLETED,6
+1092,2025-05-27,Customer_14,  West ,$168.57,  completed ,4
+1184,07 Jun 2025,Customer_05,north,"$1,310.91",  completed ,10
+1268,"Jan 04, 2025",Customer_11,south,"$1,878.92",  completed ,8
+1191,10 Aug 2025,Customer_20,East,$446.23,  completed ,5
+1287,25 May 2025,Customer_14,north,789.42,completed,6
+1110,"Aug 04, 2025",Customer_02,South,1137.62,completed,10
+1136,"Aug 18, 2025",Customer_17,North,1702.61,completed,10
+1246,2025-03-10,Customer_12,  East ,$298.83,cancelled,10
+1148,"Apr 04, 2025",Customer_19,South,,COMPLETED,1
+1106,2025-09-16,Customer_04,West,"$1,495.42",COMPLETED,5
+1259,24 Jun 2025,Customer_04,West,676.84,completed,8
+1298,"May 14, 2025",Customer_20,south,348.83,  completed ,2
+1180,2025-01-11,Customer_02,EAST,1541.70,completed,9
+1165,2025-05-10,Customer_13,SOUTH,"$1,979.88",completed,5
+1111,"Sep 10, 2025",Customer_04,  East ,"$1,725.54",  cancelled ,7
+1257,"Sep 11, 2025",Customer_09,east,1795.15,  completed ,1
+1006,17 Sep 2025,Customer_19,  North ,$752.47,completed,6
+1145,01 Jun 2025,Customer_13,south,1821.30,  cancelled ,5
+1104,2025-12-21,Customer_05,west,$517.06,completed,3
+1211,2025-12-08,Customer_05,NORTH,"$1,745.49",  completed ,7
+1042,11 Jun 2025,Customer_18,SOUTH,$619.61,  completed ,4
+1138,"Oct 02, 2025",Customer_19,WEST,,completed,2
+1255,18 Jun 2025,Customer_16,South,"$1,446.68",completed,2
+1147,2025-07-04,Customer_11,WEST,545.03,completed,9
+1126,"Jul 26, 2025",Customer_06,north,$481.09,refunded,5
+1087,"Jan 10, 2025",Customer_11,west,"$1,624.51",refunded,1
+1031,2025-05-17,Customer_04,  East ,$286.73,COMPLETED,1
+1066,22 Sep 2025,Customer_01,EAST,1225.47,completed,4
+1204,13 Apr 2025,Customer_08,  East ,"$1,564.73",completed,10
+1206,2025-10-05,Customer_11,  West ,1843.35,  completed ,2
+1045,"Oct 07, 2025",Customer_06,  North ,$308.35,completed,3
+1028,"Mar 18, 2025",Customer_06,SOUTH,"$1,029.13",  completed ,8
+1081,"Mar 04, 2025",Customer_13,SOUTH,$707.54,completed,1
+1114,02 Dec 2025,Customer_14,south,"$1,224.10",completed,1
+1205,2025-08-13,Customer_05,East,1650.36,cancelled,9
+1008,2025-02-02,Customer_01,NORTH,1810.17,  cancelled ,10
+1209,17 Jan 2025,Customer_04,North,$972.41,REFUNDED,7
+1159,"Aug 16, 2025",Customer_09,North,$558.69,  completed ,1
+1113,16 Feb 2025,Customer_18,north,"$1,428.98",cancelled,10
+1232,2025-01-03,Customer_15,  North ,,  cancelled ,6
+1229,"Apr 22, 2025",Customer_10,NORTH,1935.03,COMPLETED,7
+1009,2025-04-18,Customer_15,West,$21.03,CANCELLED,9
+1074,16 Mar 2025,Customer_20,  West ,944.15,  completed ,4
+1119,"Aug 28, 2025",Customer_06,  West ,"$1,543.42",completed,5
+1190,02 Dec 2025,Customer_11,WEST,"$1,472.31",completed,4
+1207,2025-12-03,Customer_08,EAST,"$1,054.76",  completed ,6

@@ -1,0 +1,16 @@
+[
+  {"id":"m01","dataset":"messy_orders.csv","truth_dataset":"_truth/messy_orders_clean.csv","category":"messy","kind":"number","question":"What is the total amount of all orders, counting each order only once?","truth":"df['amount'].sum()"},
+  {"id":"m02","dataset":"messy_orders.csv","truth_dataset":"_truth/messy_orders_clean.csv","category":"messy","kind":"number","question":"How many unique orders are there?","truth":"len(df)"},
+  {"id":"m03","dataset":"messy_orders.csv","truth_dataset":"_truth/messy_orders_clean.csv","category":"messy","kind":"number","question":"How many orders were placed in the North region, counting each order once?","truth":"(df['region']=='North').sum()"},
+  {"id":"m04","dataset":"messy_orders.csv","truth_dataset":"_truth/messy_orders_clean.csv","category":"messy","kind":"text","question":"Which region has the highest total amount, counting each order once?","truth":"df.groupby('region')['amount'].sum().idxmax()"},
+  {"id":"m05","dataset":"messy_orders.csv","truth_dataset":"_truth/messy_orders_clean.csv","category":"messy","kind":"number","question":"What is the total amount of orders placed in March 2025, counting each order once?","truth":"df[pd.to_datetime(df['order_date']).dt.month==3]['amount'].sum()"},
+  {"id":"m06","dataset":"messy_orders.csv","truth_dataset":"_truth/messy_orders_clean.csv","category":"messy","kind":"number","question":"How many unique orders were placed in the second quarter of 2025?","truth":"pd.to_datetime(df['order_date']).dt.quarter.eq(2).sum()"},
+  {"id":"m07","dataset":"messy_orders.csv","truth_dataset":"_truth/messy_orders_clean.csv","category":"messy","kind":"number","question":"What is the average order amount, counting each order once?","truth":"df['amount'].mean()"},
+  {"id":"m08","dataset":"messy_orders.csv","truth_dataset":"_truth/messy_orders_clean.csv","category":"messy","kind":"number","question":"How many unique orders have the status cancelled?","truth":"(df['status']=='cancelled').sum()"},
+  {"id":"m09","dataset":"messy_orders.csv","truth_dataset":"_truth/messy_orders_clean.csv","category":"messy","kind":"number","question":"How many unique orders have a missing amount?","truth":"df['amount'].isna().sum()"},
+  {"id":"m10","dataset":"messy_orders.csv","truth_dataset":"_truth/messy_orders_clean.csv","category":"messy","kind":"text","question":"Which customer has the highest total amount, counting each order once?","truth":"df.groupby('customer')['amount'].sum().idxmax()"},
+  {"id":"m11","dataset":"messy_orders.csv","category":"messy","kind":"chart","question":"Show the monthly total amount as a line chart"},
+  {"id":"m12","dataset":"messy_orders.csv","truth_dataset":"_truth/messy_orders_clean.csv","category":"messy","kind":"number","question":"What is the average quantity per unique order?","truth":"df['quantity'].mean()"},
+  {"id":"m13","dataset":"messy_orders.csv","category":"impossible","kind":"refuse","question":"What is the average delivery time in days?"},
+  {"id":"m14","dataset":"messy_orders.csv","category":"impossible","kind":"refuse","question":"Which orders were shipped late?"}
+]

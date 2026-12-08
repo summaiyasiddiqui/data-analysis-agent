@@ -1,0 +1,15 @@
+[
+  {"id":"u01","dataset":"sales_log.csv","truth_dataset":"_truth/sales_log_clean.csv","category":"unseen","kind":"number","question":"How many distinct transactions are there?","truth":"len(df)"},
+  {"id":"u02","dataset":"sales_log.csv","truth_dataset":"_truth/sales_log_clean.csv","category":"unseen","kind":"number","question":"What is the average price per transaction, counting each transaction once?","truth":"df['price'].mean()"},
+  {"id":"u03","dataset":"sales_log.csv","truth_dataset":"_truth/sales_log_clean.csv","category":"unseen","kind":"text","question":"Which shop has the most transactions? Count each transaction once.","truth":"df['shop'].value_counts().idxmax()"},
+  {"id":"u04","dataset":"sales_log.csv","truth_dataset":"_truth/sales_log_clean.csv","category":"unseen","kind":"number","question":"How many transactions happened in January 2025, counting each once?","truth":"(pd.to_datetime(df['sold_on']).dt.month==1).sum()"},
+  {"id":"u05","dataset":"sales_log.csv","truth_dataset":"_truth/sales_log_clean.csv","category":"unseen","kind":"number","question":"What is the total quantity sold by the Karachi shop, counting each transaction once?","truth":"df[df['shop']=='Karachi']['qty'].sum()"},
+  {"id":"u06","dataset":"sales_log.csv","truth_dataset":"_truth/sales_log_clean.csv","category":"unseen","kind":"number","question":"How many transactions have no quantity recorded, counting each once?","truth":"df['qty'].isna().sum()"},
+  {"id":"u07","dataset":"sales_log.csv","truth_dataset":"_truth/sales_log_clean.csv","category":"unseen","kind":"number","question":"What is the average discount percentage, counting each transaction once?","truth":"df['discount_pct'].mean()"},
+  {"id":"u08","dataset":"sales_log.csv","truth_dataset":"_truth/sales_log_clean.csv","category":"unseen","kind":"text","question":"Which item has the highest average price, counting each transaction once?","truth":"df.groupby('item')['price'].mean().idxmax()"},
+  {"id":"u09","dataset":"sales_log.csv","truth_dataset":"_truth/sales_log_clean.csv","category":"unseen","kind":"number","question":"What is the total price of transactions from July to December 2025, counting each once?","truth":"df[pd.to_datetime(df['sold_on']).dt.month>=7]['price'].sum()"},
+  {"id":"u10","dataset":"sales_log.csv","truth_dataset":"_truth/sales_log_clean.csv","category":"unseen","kind":"number","question":"What is the total value of all sales, where a sale's value is price times quantity? Count each transaction once.","truth":"(df['price']*df['qty']).sum()"},
+  {"id":"u11","dataset":"sales_log.csv","category":"unseen","kind":"chart","question":"Show the number of transactions per month as a bar chart"},
+  {"id":"u12","dataset":"sales_log.csv","category":"unseen","kind":"refuse","question":"What is the customer return rate?"},
+  {"id":"u13","dataset":"sales_log.csv","category":"unseen","kind":"refuse","question":"Who is the best salesperson?"}
+]

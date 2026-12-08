@@ -1,9 +1,10 @@
 # run_eval.py - runs every question through the real pipeline, scores the answers
 # against ground truth computed with pandas, and saves the results.
-#   python -m eval.run_eval --truths               print ground truths only (no API calls)
-#   python -m eval.run_eval --limit 6              quick smoke test
-#   python -m eval.run_eval --label v1-baseline    full run
-#   python -m eval.run_eval --split holdout        only the held-out questions
+#   python -m eval.run_eval --truths                      print ground truths only (no API calls)
+#   python -m eval.run_eval --limit 6                     quick smoke test
+#   python -m eval.run_eval --label v1-baseline           full run
+#   python -m eval.run_eval --split holdout               only the held-out questions
+#   python -m eval.run_eval --dataset messy_orders.csv    only questions for one dataset
 import argparse
 import json
 import re
@@ -19,7 +20,7 @@ from agent.llm import MODEL, LLMError
 from agent.pipeline import answer_question
 
 ROOT = Path(__file__).resolve().parent.parent
-QUESTIONS = ROOT / "tests" / "eval_questions.json"
+QUESTIONS_DIR = ROOT / "tests"
 DATA_DIR = ROOT / "sample_data"
 RESULTS_DIR = Path(__file__).resolve().parent / "results"
 
@@ -45,7 +46,9 @@ def get_df(name):
 
 
 def load_questions():
-    questions = json.loads(QUESTIONS.read_text(encoding="utf-8"))
+    questions = []
+    for f in sorted(QUESTIONS_DIR.glob("eval_questions*.json")):   # reads both question files
+        questions += json.loads(f.read_text(encoding="utf-8"))
     for i, q in enumerate(questions):
         q["split"] = "holdout" if i % 4 == 3 else "dev"   # every 4th question is held out
     return questions
@@ -55,7 +58,8 @@ def ground_truth(q):
     """Computed by OUR code on the real data. Never comes from the model."""
     if q["kind"] not in ("number", "text"):
         return None
-    value = eval(q["truth"], {"df": get_df(q["dataset"]), "pd": pd, "np": np})
+    truth_df = get_df(q.get("truth_dataset", q["dataset"]))   # clean copy, if there is one
+    value = eval(q["truth"], {"df": truth_df, "pd": pd, "np": np})
     return float(value) if q["kind"] == "number" else str(value)
 
 
@@ -138,12 +142,15 @@ def main():
     ap.add_argument("--delay", type=float, default=3.0, help="seconds between questions (free-tier limits)")
     ap.add_argument("--limit", type=int, default=None, help="run only about N questions, spread across datasets")
     ap.add_argument("--split", choices=["all", "dev", "holdout"], default="all")
+    ap.add_argument("--dataset", default=None, help="only questions for this dataset file")
     ap.add_argument("--truths", action="store_true", help="print ground truths and exit")
     args = ap.parse_args()
 
     questions = load_questions()
     if args.split != "all":
         questions = [q for q in questions if q["split"] == args.split]
+    if args.dataset:
+        questions = [q for q in questions if q["dataset"] == args.dataset]
     if args.limit:
         step = max(1, len(questions) // args.limit)
         questions = questions[::step][: args.limit]
@@ -187,11 +194,8 @@ def main():
             rec["answer"] = answer_text(result)[:600]
             rec["correct"] = None if q["kind"] == "manual" else is_correct(q, result, truth)
         # Time spent waiting on the rate limit is not model latency, so we subtract it.
-                # Time spent waiting on the rate limit is not model latency, so we subtract it.
         rec["seconds"] = round(time.perf_counter() - start - waited, 2)
-        records.append(rec)          # <-- add this line
-
-        mark = {True: "PASS", False: "FAIL", None: "----"}[rec["correct"]]
+        records.append(rec)
 
         mark = {True: "PASS", False: "FAIL", None: "----"}[rec["correct"]]
         print(f"[{i}/{len(questions)}] {mark} {q['id']}  {q['question']}")

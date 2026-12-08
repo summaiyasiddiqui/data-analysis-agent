@@ -103,6 +103,9 @@ def summarize_result(question: str, output: str) -> dict:
         f"Question: {question}\n\nResult from the analysis:\n{output[:2000]}\n\n"
         "Write a 1-3 sentence plain-English answer for a non-technical user. "
         "Use only numbers that appear in the result. Do not invent anything. "
+        "Describe only what the result actually shows. If the result does not answer "
+        "the question (for example it only lists unrelated values), say that the data "
+        "cannot answer it instead of guessing. "
         "If the result starts with an 'Assumption:' line, mention that assumption."
     )
     response = generate_with_retry(model=MODEL, contents=prompt)
