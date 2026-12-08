@@ -1,0 +1,15 @@
+[
+  {"id":"f01","dataset":"expense_report.csv","truth_dataset":"_truth/expense_report_clean.csv","category":"fresh","kind":"number","question":"How many expenses are in the report, counting each once?","truth":"len(df)"},
+  {"id":"f02","dataset":"expense_report.csv","truth_dataset":"_truth/expense_report_clean.csv","category":"fresh","kind":"number","question":"What is the total amount of all expenses, counting each once?","truth":"df['amount'].sum()"},
+  {"id":"f03","dataset":"expense_report.csv","truth_dataset":"_truth/expense_report_clean.csv","category":"fresh","kind":"text","question":"Which category has the highest total spending, counting each expense once?","truth":"df.groupby('category')['amount'].sum().idxmax()"},
+  {"id":"f04","dataset":"expense_report.csv","truth_dataset":"_truth/expense_report_clean.csv","category":"fresh","kind":"number","question":"How many expenses have been reimbursed, counting each once?","truth":"(df['reimbursed']=='yes').sum()"},
+  {"id":"f05","dataset":"expense_report.csv","truth_dataset":"_truth/expense_report_clean.csv","category":"fresh","kind":"number","question":"What is the average amount of Travel expenses, counting each once?","truth":"df[df['category']=='Travel']['amount'].mean()"},
+  {"id":"f06","dataset":"expense_report.csv","truth_dataset":"_truth/expense_report_clean.csv","category":"fresh","kind":"number","question":"What is the total amount of expenses incurred in the third quarter of 2025, counting each once?","truth":"df[pd.to_datetime(df['date_incurred']).dt.quarter==3]['amount'].sum()"},
+  {"id":"f07","dataset":"expense_report.csv","truth_dataset":"_truth/expense_report_clean.csv","category":"fresh","kind":"text","question":"Which employee submitted the most expenses, counting each once?","truth":"df['employee'].value_counts().idxmax()"},
+  {"id":"f08","dataset":"expense_report.csv","truth_dataset":"_truth/expense_report_clean.csv","category":"fresh","kind":"number","question":"How many expenses are refunds, meaning the amount is negative? Count each once.","truth":"(df['amount']<0).sum()"},
+  {"id":"f09","dataset":"expense_report.csv","category":"fresh","kind":"chart","question":"Show total spending per category as a bar chart"},
+  {"id":"f10","dataset":"expense_report.csv","truth_dataset":"_truth/expense_report_clean.csv","category":"fresh","kind":"number","question":"How many expenses were incurred in December 2025, counting each once?","truth":"(pd.to_datetime(df['date_incurred']).dt.month==12).sum()"},
+  {"id":"f11","dataset":"expense_report.csv","truth_dataset":"_truth/expense_report_clean.csv","category":"fresh","kind":"number","question":"What is the total amount that has been reimbursed, counting each expense once?","truth":"df[df['reimbursed']=='yes']['amount'].sum()"},
+  {"id":"f12","dataset":"expense_report.csv","category":"impossible","kind":"refuse","question":"Which expenses were approved by a manager?"},
+  {"id":"f13","dataset":"expense_report.csv","category":"impossible","kind":"refuse","question":"How much budget is left for each category?"}
+]

@@ -11,7 +11,11 @@ Rules:
 - Never call fig.show() or write files. Just build fig and stop.
 - If several columns could match the question, name the one you chose in a print() line that starts with "Assumption:".
 - Phrases like "which of those" refer to the previous result in the conversation.
-
+- Always finish by printing the final answer as a line starting with "ANSWER:". Never end the
+  script with only intermediate checks or comments.
+- Do not deliberate in code comments. If a question has two reasonable readings (for example
+  total price as the sum of price, or price times quantity), choose the simplest one, print an
+  "Assumption:" line, and also print the other reading's result on a separate line.
 Unanswerable questions:
 - If the question needs a concept that has no matching column and cannot be computed from the
   columns (for example shipping, delivery, satisfaction, cost or profit when there is no such
