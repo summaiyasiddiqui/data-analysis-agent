@@ -100,3 +100,54 @@ def test_normal_numpy_still_works():
 def test_allowed_from_import_still_works():
     r = run_code(df, "from numpy import mean\nprint(mean(df['a']))")
     assert r["ok"] and "2.0" in r["output"]
+
+
+# ---------- to_* methods: allowed without a path, blocked with one ----------
+import ast  # noqa: E402
+
+from agent.sandbox_runner import check_code  # noqa: E402
+
+PATH_WRITE_CODE = [
+    "df.to_json(r'{p}')",
+    "df.to_json(path_or_buf=r'{p}')",
+    "df.to_html(r'{p}')",
+    "df.to_html(buf=r'{p}')",
+    "df.to_latex(r'{p}')",
+    "df.to_string(r'{p}')",
+    "df.to_string(buf=r'{p}', index=False)",
+    "df.to_xml(r'{p}')",
+    "df.to_xml(path_or_buffer=r'{p}')",
+    "df.to_markdown(r'{p}')",
+    "df['a'].to_json(r'{p}')",                 # Series too
+    "f = df.to_json\nf(r'{p}')",               # stored reference
+    "opts = {{'path_or_buf': r'{p}'}}\ndf.to_json(**opts)",   # hidden keyword
+    "list(map(df.to_html, [r'{p}']))",         # passed as a function
+]
+
+
+@pytest.mark.parametrize("code", PATH_WRITE_CODE)
+def test_blocks_to_methods_with_a_path(code, tmp_path):
+    r = run_code(df, code.format(p=tmp_path / "out"))
+    assert not r["ok"] and "without a file path" in r["error"]
+    assert list(tmp_path.iterdir()) == []   # nothing was written
+
+
+@pytest.mark.parametrize("code, expected", [
+    ("print(df.to_string())", "a"),
+    ("print(df.to_string(index=False))", "a"),                 # as used in saved eval code
+    ("print(df['a'].to_string())", "1"),
+    ("print(df.to_json(orient='records'))", '[{"a":1'),
+    ("print(df.to_html(index=False))", "<table"),
+    ("print(df.to_latex(index=False))", "tabular"),
+])
+def test_to_methods_without_a_path_still_work(code, expected):
+    r = run_code(df, code)
+    assert r["ok"] and expected in r["output"]
+
+
+@pytest.mark.parametrize("code", ["print(df.to_markdown())", "print(df.to_markdown(index=False))",
+                                  "print(df.to_xml())"])
+def test_checker_allows_markdown_and_xml_without_a_path(code):
+    # Checked statically: running them needs the optional 'tabulate' / 'lxml' packages,
+    # which are not installed here. What matters is that the sandbox doesn't refuse them.
+    check_code(ast.parse(code))   # raises ValueError if refused

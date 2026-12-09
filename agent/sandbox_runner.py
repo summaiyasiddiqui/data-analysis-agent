@@ -22,6 +22,10 @@ BLOCKED_ATTRS = {"to_csv", "to_excel", "to_pickle", "to_parquet", "to_sql",
                  # numpy functions that read or write files given a path
                  "loadtxt", "genfromtxt", "fromfile", "fromregex", "load", "memmap",
                  "save", "savez", "savez_compressed", "savetxt", "tofile", "DataSource"}
+# Methods that return text when called without a path, but write a file when given one.
+# Their first positional parameter is always the path/buffer.
+PATH_WRITERS = {"to_json", "to_html", "to_xml", "to_latex", "to_markdown", "to_string"}
+PATH_KEYWORDS = {"buf", "path", "path_or_buf", "path_or_buffer"}
 MAX_OUTPUT = 5000
 
 
@@ -29,11 +33,24 @@ def is_blocked_attr(name: str) -> bool:
     return name.startswith(BLOCKED_ATTR_PREFIXES) or name in BLOCKED_ATTRS
 
 
+def _safe_path_writer_calls(tree) -> set:
+    """ids of PATH_WRITERS attributes that are called directly with no path:
+    no positional argument, no path keyword and no **kwargs."""
+    safe = set()
+    for node in ast.walk(tree):
+        if (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+                and node.func.attr in PATH_WRITERS and not node.args
+                and all(k.arg is not None and k.arg not in PATH_KEYWORDS for k in node.keywords)):
+            safe.add(id(node.func))
+    return safe
+
+
 def check_code(tree):
     """Static check: reject the code BEFORE running it.
 
     This is a blocklist, not true isolation: it stops the known file and system routes.
     """
+    safe_writers = _safe_path_writer_calls(tree)
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             for a in node.names:
@@ -52,6 +69,10 @@ def check_code(tree):
         elif isinstance(node, ast.Attribute):
             if is_blocked_attr(node.attr):
                 raise ValueError(f"Attribute not allowed: {node.attr}")
+            # df.to_json() is fine; df.to_json('x.json'), f = df.to_json, and
+            # df.to_json(**opts) are refused, because they can write a file.
+            if node.attr in PATH_WRITERS and id(node) not in safe_writers:
+                raise ValueError(f"{node.attr}() is only allowed without a file path")
 
 
 def safe_import(name, globals=None, locals=None, fromlist=(), level=0):
