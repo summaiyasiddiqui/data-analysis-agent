@@ -1,5 +1,6 @@
 # llm.py - the only file that talks to Gemini.
 # If we ever switch providers, this is the only file that changes.
+import importlib
 import os
 import time
 
@@ -35,6 +36,24 @@ class LLMError(Exception):
     """An LLM problem whose message is safe to show to the user."""
 
 
+def _network_error_types() -> tuple:
+    """Connection and timeout errors. The SDK sends requests with httpx or its fork httpx2,
+    depending on what is installed, so we collect TransportError from whichever exists."""
+    found = [ConnectionError, TimeoutError]
+    for name in ("httpx", "httpx2"):
+        try:
+            found.append(importlib.import_module(name).TransportError)
+        except (ImportError, AttributeError):
+            pass
+    return tuple(found)
+
+
+NETWORK_ERRORS = _network_error_types()
+
+# Finish reasons that mean the model's answer was withheld for policy reasons.
+BLOCKED_FINISH = {"SAFETY", "PROHIBITED_CONTENT", "BLOCKLIST", "SPII", "RECITATION", "IMAGE_SAFETY"}
+
+
 def get_client():
     global _client
     if _client is None:
@@ -49,18 +68,54 @@ def get_client():
 
 def generate_with_retry(**kwargs):
     for attempt in range(4):
+        last = attempt == 3
         try:
             return get_client().models.generate_content(**kwargs)
         except errors.ServerError:
             # 503 etc.: temporary, so wait longer after each failure (2s, 4s, 8s).
-            if attempt == 3:
+            if last:
                 raise LLMError("The AI service is busy right now. Please try again in a minute.")
-            time.sleep(2 ** (attempt + 1))
+        except NETWORK_ERRORS:
+            # No connection or a timeout: often temporary too, so retry the same way.
+            if last:
+                raise LLMError("Could not reach the AI service. Check your internet "
+                               "connection and try again.")
         except errors.ClientError as e:
             # 4xx errors won't fix themselves, so we don't retry them.
+            # (eval/run_eval.py looks for "usage limit" in this message: keep the wording.)
             if e.code == 429:
                 raise LLMError("The free usage limit was reached. Please wait a minute and try again.")
             raise LLMError("The AI service rejected the request. Check the API key and model name in .env.")
+        except errors.APIError:
+            # Any other API status the SDK doesn't classify as client or server error.
+            raise LLMError("The AI service returned an unexpected error. Please try again.")
+        time.sleep(2 ** (attempt + 1))
+
+
+def _tokens(response) -> tuple:
+    usage = response.usage_metadata   # can be missing, e.g. on a blocked request
+    if usage is None:
+        return (0, 0)
+    return (usage.prompt_token_count or 0, usage.candidates_token_count or 0)
+
+
+def _check_not_blocked(response):
+    feedback = response.prompt_feedback
+    blocked = feedback is not None and feedback.block_reason
+    if not blocked and response.candidates:
+        reason = response.candidates[0].finish_reason
+        blocked = reason is not None and getattr(reason, "name", str(reason)) in BLOCKED_FINISH
+    if blocked:
+        raise LLMError("The AI service declined to answer this request. Try rephrasing the question.")
+
+
+def _text_or_error(response) -> str:
+    """The reply text, or a friendly LLMError if the reply is blocked or empty."""
+    _check_not_blocked(response)
+    text = response.text
+    if not text or not text.strip():
+        raise LLMError("The AI service returned an empty answer. Please try again.")
+    return text
 
 
 def _history_to_contents(history: list) -> list:
@@ -103,13 +158,15 @@ def ask_for_code(question: str, data_context: str, history: list | None = None,
         ),
     )
 
-    usage = response.usage_metadata
-    tokens = (usage.prompt_token_count, usage.candidates_token_count)
+    tokens = _tokens(response)
 
     calls = response.function_calls  # list of tool calls, or None
     if calls:
-        return {"code": calls[0].args["code"], "text": None, "tokens": tokens}
-    return {"code": None, "text": response.text, "tokens": tokens}
+        code = (calls[0].args or {}).get("code")
+        if not isinstance(code, str) or not code.strip():
+            raise LLMError("The AI service returned an incomplete answer. Please try again.")
+        return {"code": code, "text": None, "tokens": tokens}
+    return {"code": None, "text": _text_or_error(response), "tokens": tokens}
 
 
 def summarize_result(question: str, output: str) -> dict:
@@ -124,9 +181,7 @@ def summarize_result(question: str, output: str) -> dict:
         "If the result starts with an 'Assumption:' line, mention that assumption."
     )
     response = generate_with_retry(model=MODEL, contents=prompt)
-    usage = response.usage_metadata
-    return {"text": response.text,
-            "tokens": (usage.prompt_token_count, usage.candidates_token_count)}
+    return {"text": _text_or_error(response), "tokens": _tokens(response)}
 
 
 # Test: python -m agent.llm   (run from the project root)

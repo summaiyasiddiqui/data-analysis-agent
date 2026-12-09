@@ -85,3 +85,92 @@ def test_text_reply(fake_client):
 def test_summary_reply(fake_client):
     fake_client(text_response("The total is 6."))
     assert llm.summarize_result("q", "6")["text"] == "The total is 6."
+
+
+# ---------- errors become friendly LLMError ----------
+def api_error(cls, code, status):
+    return cls(code, {"error": {"code": code, "message": "details", "status": status}})
+
+
+@pytest.fixture
+def no_sleep(monkeypatch):
+    waits = []
+    monkeypatch.setattr(llm.time, "sleep", waits.append)
+    return waits
+
+
+def test_server_error_is_retried_then_succeeds(fake_client, no_sleep):
+    client = fake_client(api_error(llm.errors.ServerError, 503, "UNAVAILABLE"), text_response("ok"))
+    assert llm.summarize_result("q", "1")["text"] == "ok"
+    assert client.models.calls == 2 and no_sleep == [2]
+
+
+def test_server_error_gives_up_after_4_tries(fake_client, no_sleep):
+    fake_client(*[api_error(llm.errors.ServerError, 503, "UNAVAILABLE")] * 4)
+    with pytest.raises(llm.LLMError, match="busy"):
+        llm.ask_for_code("q", "ctx")
+    assert no_sleep == [2, 4, 8]
+
+
+def test_rate_limit_is_not_retried(fake_client, no_sleep):
+    client = fake_client(api_error(llm.errors.ClientError, 429, "RESOURCE_EXHAUSTED"))
+    with pytest.raises(llm.LLMError, match="usage limit"):   # eval/run_eval.py relies on this wording
+        llm.ask_for_code("q", "ctx")
+    assert client.models.calls == 1 and no_sleep == []
+
+
+def test_network_error_types_include_the_sdk_transport():
+    # Builtins plus TransportError from httpx and/or httpx2, whichever the SDK can use here.
+    assert len(llm.NETWORK_ERRORS) > 2
+
+
+@pytest.mark.parametrize("make_error", [lambda: ConnectionError("no route"),
+                                        lambda: llm.NETWORK_ERRORS[-1]("connect failed")])
+def test_network_error_is_retried_then_friendly(fake_client, no_sleep, make_error):
+    fake_client(*[make_error() for _ in range(4)])
+    with pytest.raises(llm.LLMError, match="Could not reach"):
+        llm.ask_for_code("q", "ctx")
+    assert no_sleep == [2, 4, 8]
+
+
+def test_network_error_recovers(fake_client, no_sleep):
+    fake_client(ConnectionError("blip"), code_response("print(2)"))
+    assert llm.ask_for_code("q", "ctx")["code"] == "print(2)"
+
+
+def test_blocked_prompt(fake_client):
+    fake_client(types.GenerateContentResponse(
+        prompt_feedback=types.GenerateContentResponsePromptFeedback(block_reason="SAFETY")))
+    with pytest.raises(llm.LLMError, match="declined"):
+        llm.ask_for_code("q", "ctx")
+
+
+def test_blocked_answer(fake_client):
+    fake_client(types.GenerateContentResponse(candidates=[types.Candidate(finish_reason="SAFETY")]))
+    with pytest.raises(llm.LLMError, match="declined"):
+        llm.summarize_result("q", "1")
+
+
+@pytest.mark.parametrize("response", [
+    types.GenerateContentResponse(candidates=[]),                     # no candidates at all
+    text_response(""),                                                # empty text
+    text_response("   \n"),                                           # whitespace only
+])
+def test_empty_answer(fake_client, response):
+    fake_client(response)
+    with pytest.raises(llm.LLMError, match="empty answer"):
+        llm.ask_for_code("q", "ctx")
+
+
+def test_function_call_without_code(fake_client):
+    call = types.FunctionCall(name="run_python")   # args missing
+    fake_client(types.GenerateContentResponse(candidates=[types.Candidate(
+        content=types.Content(role="model", parts=[types.Part(function_call=call)]))]))
+    with pytest.raises(llm.LLMError, match="incomplete"):
+        llm.ask_for_code("q", "ctx")
+
+
+def test_missing_usage_counts_zero_tokens(fake_client):
+    fake_client(types.GenerateContentResponse(candidates=[types.Candidate(
+        content=types.Content(role="model", parts=[types.Part(text="hi")]))]))
+    assert llm.ask_for_code("q", "ctx")["tokens"] == (0, 0)
