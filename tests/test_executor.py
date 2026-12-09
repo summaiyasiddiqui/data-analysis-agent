@@ -44,3 +44,59 @@ def test_output_is_capped():
 def test_changes_do_not_leak_between_runs():
     run_code(df, "df['a'] = 0")
     assert df["a"].tolist() == [1, 2, 3]   # the caller's df is untouched
+
+# ---------- file-access routes (Plan Step 3) ----------
+import pytest  # noqa: E402
+
+READ_ROUTES = {
+    "loadtxt":        "print(np.loadtxt(r'{p}', dtype=str))",
+    "genfromtxt":     "print(np.genfromtxt(r'{p}', dtype=str))",
+    "fromfile":       "print(np.fromfile(r'{p}', dtype=np.uint8))",
+    "fromregex":      "print(np.fromregex(r'{p}', '(.+)', [('w', 'U40')]))",
+    "load":           "print(np.load(r'{p}'))",
+    "memmap":         "print(np.memmap(r'{p}', dtype=np.uint8, mode='r'))",
+    "DataSource":     "print(np.lib.npyio.DataSource(None).open(r'{p}').read())",
+    "from-import":    "from numpy import loadtxt\nprint(loadtxt(r'{p}', dtype=str))",
+    "star-import":    "from numpy import *\nprint(loadtxt(r'{p}', dtype=str))",
+    "pandas read_":   "from pandas import read_csv\nprint(read_csv(r'{p}'))",
+}
+
+WRITE_ROUTES = {
+    "save":             "np.save(r'{p}', np.array([1]))",
+    "savez":            "np.savez(r'{p}', a=np.array([1]))",
+    "savez_compressed": "np.savez_compressed(r'{p}', a=np.array([1]))",
+    "savetxt":          "np.savetxt(r'{p}', np.array([1]))",
+    "tofile":           "np.array([1]).tofile(r'{p}')",
+}
+
+
+@pytest.fixture
+def secret(tmp_path):
+    path = tmp_path / "secret.txt"
+    path.write_text("TOPSECRET\n")
+    return path
+
+
+@pytest.mark.parametrize("route", READ_ROUTES)
+def test_blocks_file_read(route, secret):
+    r = run_code(df, READ_ROUTES[route].format(p=secret))
+    assert not r["ok"] and "not allowed" in r["error"]
+    assert "TOPSECRET" not in r["output"]
+
+
+@pytest.mark.parametrize("route", WRITE_ROUTES)
+def test_blocks_numpy_file_write(route, tmp_path):
+    target = tmp_path / "out"
+    r = run_code(df, WRITE_ROUTES[route].format(p=target))
+    assert not r["ok"] and "not allowed" in r["error"]
+    assert list(tmp_path.iterdir()) == []   # nothing was written
+
+
+def test_normal_numpy_still_works():
+    r = run_code(df, "print(np.where(df['a'] > 1, 'big', 'small').tolist(), np.mean(df['a']))")
+    assert r["ok"] and "['small', 'big', 'big'] 2.0" in r["output"]
+
+
+def test_allowed_from_import_still_works():
+    r = run_code(df, "from numpy import mean\nprint(mean(df['a']))")
+    assert r["ok"] and "2.0" in r["output"]
