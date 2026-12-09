@@ -24,10 +24,15 @@ QUESTIONS_DIR = ROOT / "tests"
 DATA_DIR = ROOT / "sample_data"
 RESULTS_DIR = Path(__file__).resolve().parent / "results"
 
-# Fill these in from Google's pricing page for the model in your .env
-# (USD per 1 million tokens). Left at 0 on purpose, so we never report invented prices.
-PRICE_IN_PER_M = 0.0
-PRICE_OUT_PER_M = 0.0
+# PAID-tier prices for gemini-3.5-flash-lite, USD per 1 million tokens (Standard, not Batch).
+# Source: https://aistudio.google.com/docs/pricing ("Gemini 3.5 Flash-Lite", Standard tab),
+# read 2026-12-08:
+#   Input price:  "$0.30 (text / image / video / audio)"
+#   Output price (including thinking tokens): "$2.50"
+# The free tier is "Free of charge", so the real cost on the free tier is $0. This estimates
+# what the same usage would cost on the paid tier. Update if GEMINI_MODEL or the page changes.
+PRICE_IN_PER_M = 0.30
+PRICE_OUT_PER_M = 2.50
 
 REFUSAL = re.compile(
     r"cannot|can't|can not|unable|not available|missing|no column|no such|"
