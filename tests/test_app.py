@@ -90,3 +90,11 @@ def test_empty_file_shows_plain_message():
 
 def test_utf16_file_is_rejected_not_garbled():
     assert "plain-text CSV" in errors_shown(upload("a,b\n1,2\n".encode("utf-16")))
+
+
+# ---------- privacy note ----------
+def test_privacy_note_is_the_same_in_both_places(ask):
+    at = ask("ok")   # after a question the note is shown at the top and under the answer
+    notes = [c.value for c in at.caption if c.value.startswith("Privacy:")]
+    assert len(notes) == 2 and notes[0] == notes[1]
+    assert "Gemini API" in notes[0] and "sensitive data" in notes[0]

@@ -12,12 +12,19 @@ from agent.llm import LLMError
 
 MAX_MB = 20
 
+# One text, shown in both places. Keep it in step with what agent/context.py,
+# agent/llm.py and agent/pipeline.py actually send.
+PRIVACY_NOTE = (
+    "Privacy: this app does not save your file. Only column names and types, a few sample "
+    "rows and values, summary statistics, your recent questions and the results of "
+    "calculations are sent to Google's Gemini API, never the whole file. "
+    "On the free tier, Google may use submitted content to improve its products, "
+    "so do not upload sensitive data."
+)
+
 st.set_page_config(page_title="Data Analysis Agent", layout="wide")
 st.title("Chat with your CSV")
-st.caption(
-    "Privacy: your data is processed in this session and not stored. "
-    "Only column names, types, sample rows and summary statistics are sent to the AI model."
-)
+st.caption(PRIVACY_NOTE)
 
 
 class CSVError(Exception):
@@ -182,8 +189,4 @@ if question:  # chat_input returns text only on the run where the user submits
         idx = len(st.session_state.messages)
         render_assistant(msg, key=f"fig-{idx}")
     st.session_state.messages.append(msg)
-    st.caption(
-    "Privacy: your data is processed in this session and not stored. "
-    "Only column names, types, sample rows, summary statistics and the results of "
-    "calculations are sent to the AI model, never the full dataset."
-)
+    st.caption(PRIVACY_NOTE)
