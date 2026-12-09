@@ -55,18 +55,23 @@ def answer(question: str, df: pd.DataFrame, context: str, history: list) -> dict
     return result
 
 
+def safe_md(text: str) -> str:
+    """Escape $ so Streamlit's markdown shows '$1,200 and $500' as money, not as a maths formula."""
+    return text.replace("$", r"\$")
+
+
 def render_assistant(m: dict, key: str):
     if m.get("notice"):
         st.warning(m["notice"])
     if m.get("text"):
-        st.write(m["text"])
+        st.markdown(safe_md(m["text"]))
     if m.get("error"):
         st.error("I couldn't get a working answer for that. Try rephrasing, "
                  "or name the columns you mean.")
         with st.expander("Technical details"):
             st.code(m["error"], language=None)
     if m.get("insight"):
-        st.write(m["insight"])
+        st.markdown(safe_md(m["insight"]))
         if m.get("output"):
             with st.expander("Show raw result"):
                 st.code(m["output"], language=None)
