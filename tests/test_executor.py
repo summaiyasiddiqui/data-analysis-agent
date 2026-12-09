@@ -151,3 +151,43 @@ def test_checker_allows_markdown_and_xml_without_a_path(code):
     # Checked statically: running them needs the optional 'tabulate' / 'lxml' packages,
     # which are not installed here. What matters is that the sandbox doesn't refuse them.
     check_code(ast.parse(code))   # raises ValueError if refused
+
+
+# ---------- memory limit (Linux only) ----------
+import sys  # noqa: E402
+import types  # noqa: E402
+
+from agent import sandbox_runner  # noqa: E402
+
+
+def fake_resource(calls):
+    mod = types.ModuleType("resource")
+    mod.RLIMIT_AS = 9
+    mod.setrlimit = lambda kind, limits: calls.append((kind, limits))
+    return mod
+
+
+def test_memory_limit_skipped_without_resource_module(monkeypatch):
+    monkeypatch.setitem(sys.modules, "resource", None)   # makes 'import resource' fail, as on Windows
+    assert sandbox_runner.limit_memory() is False
+
+
+def test_memory_limit_skipped_without_proc(monkeypatch):
+    calls = []
+    monkeypatch.setitem(sys.modules, "resource", fake_resource(calls))
+    monkeypatch.setattr(sandbox_runner, "_virtual_memory_bytes", lambda: None)   # e.g. macOS
+    assert sandbox_runner.limit_memory() is False and calls == []
+
+
+def test_memory_limit_is_current_size_plus_extra(monkeypatch):
+    calls = []
+    monkeypatch.setitem(sys.modules, "resource", fake_resource(calls))
+    monkeypatch.setattr(sandbox_runner, "_virtual_memory_bytes", lambda: 500 * 2**20)
+    assert sandbox_runner.limit_memory(extra_mb=1024) is True
+    assert calls == [(9, ((500 + 1024) * 2**20, (500 + 1024) * 2**20))]
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="memory limit only exists on Linux")
+def test_large_allocation_fails_cleanly_on_linux():
+    r = run_code(df, "x = np.ones(400_000_000)\nprint(x.sum())")   # about 3.2 GB
+    assert not r["ok"] and "MemoryError" in r["error"]
