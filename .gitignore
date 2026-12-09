@@ -1,7 +1,6 @@
-@"
 .env
+.streamlit/secrets.toml
 .venv/
 __pycache__/
 *.pyc
-"@ | Out-File -Encoding utf8 .gitignore
-chart.html
+.pytest_cache/

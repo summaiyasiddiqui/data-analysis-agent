@@ -1,7 +1,8 @@
-google-genai
-python-dotenv
-pandas
-numpy
-plotly
-pytest
-streamlit
+# Lower bound = the version tested locally (Python 3.13, Windows).
+# Upper bound = next major version, which may contain breaking changes.
+google-genai>=3.6.1,<4
+python-dotenv>=1.2.4,<2
+pandas>=3.1.2,<4
+numpy>=2.5.5,<3
+plotly>=7.2.0,<8
+streamlit>=1.68.0,<2

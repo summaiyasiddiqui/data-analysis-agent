@@ -26,6 +26,8 @@ def test_detects_case_variants():
 def test_clean_data_has_no_notes():
     df = pd.DataFrame({"a": [1, 2, 3], "b": ["x", "y", "z"]})
     assert data_quality_notes(df) == []
+
+
 def test_detects_currency_prefix_text():
     df = pd.DataFrame({"price": ["Rs 1,200", "Rs. 3,400", "560", "Rs. 90"] * 5})
     notes = data_quality_notes(df)
@@ -44,6 +46,8 @@ def test_extraction_pattern_parses_all_price_formats():
     s = pd.Series(["Rs 1,200", "Rs. 1,200", "1200", "Rs. 1,200.50"])
     nums = s.str.extract(r"(-?\d[\d,]*(?:\.\d+)?)", expand=False).str.replace(",", "", regex=False)
     assert pd.to_numeric(nums).tolist() == [1200.0, 1200.0, 1200.0, 1200.5]
+
+
 def test_detects_summary_row():
     df = pd.DataFrame({"id": ["A1", "A2", "A3", "TOTAL"], "v": ["1", "2", "3", "6"]})
     assert any("summary" in n and "'id'" in n for n in data_quality_notes(df))

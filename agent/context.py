@@ -1,6 +1,5 @@
 # context.py - builds the text summary of a DataFrame that we send to the LLM.
 # The LLM never sees the full dataset, only this summary.
-import re
 import sys
 import warnings
 
