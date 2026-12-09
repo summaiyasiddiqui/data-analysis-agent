@@ -9,18 +9,18 @@ APP = str(Path(__file__).resolve().parent.parent / "app.py")
 CSV = ("sample.csv", b"a,b\n1,x\n2,y\n3,x\n", "text/csv")
 
 
-def fake_result(insight):
+def fake_result(insight, fig_json=None):
     return {"code": "print(df['a'].sum())", "text": None, "insight": insight,
-            "output": "RAW-OUTPUT 6", "fig_json": None, "error": None,
+            "output": "RAW-OUTPUT 6", "fig_json": fig_json, "error": None,
             "attempts": 1, "tokens": (0, 0)}
 
 
 @pytest.fixture
 def ask(monkeypatch):
     """Upload a CSV, ask one question, and return the app after it answers."""
-    def run(insight):
+    def run(insight, fig_json=None):
         monkeypatch.setattr("agent.pipeline.answer_question",
-                            lambda question, df, context, history: fake_result(insight))
+                            lambda question, df, context, history: fake_result(insight, fig_json))
         at = AppTest.from_file(APP, default_timeout=30)
         at.run()
         at.file_uploader[0].set_value(CSV).run()
@@ -98,3 +98,11 @@ def test_privacy_note_is_the_same_in_both_places(ask):
     notes = [c.value for c in at.caption if c.value.startswith("Privacy:")]
     assert len(notes) == 2 and notes[0] == notes[1]
     assert "Gemini API" in notes[0] and "sensitive data" in notes[0]
+
+
+# ---------- chart ----------
+def test_chart_is_rendered(ask):
+    import plotly.express as px
+    fig_json = px.bar(x=["a", "b"], y=[1, 2]).to_json()
+    at = ask("A chart.", fig_json)
+    assert len(at.get("plotly_chart")) == 1

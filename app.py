@@ -114,7 +114,7 @@ def render_assistant(m: dict, key: str):
     elif m.get("output"):
         st.code(m["output"], language=None)
     if m.get("fig_json"):
-        st.plotly_chart(pio.from_json(m["fig_json"]), use_container_width=True, key=key)
+        st.plotly_chart(pio.from_json(m["fig_json"]), width="stretch", key=key)
     if m.get("code"):
         with st.expander("Show code"):
             st.code(m["code"], language="python")
@@ -158,13 +158,13 @@ c2.metric("Columns", len(df.columns))
 c3.metric("Missing values", int(df.isna().sum().sum()))
 
 with st.expander("Preview and column profile"):
-    st.dataframe(df.head(10), use_container_width=True)
+    st.dataframe(df.head(10), width="stretch")
     profile = pd.DataFrame({
         "column": df.columns,
         "type": [str(t) for t in df.dtypes],
         "missing": df.isna().sum().values,
     })
-    st.dataframe(profile, use_container_width=True, hide_index=True)
+    st.dataframe(profile, width="stretch", hide_index=True)
 
 # ---------- chat ----------
 for i, m in enumerate(st.session_state.messages):
