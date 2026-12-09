@@ -20,12 +20,41 @@ st.caption(
 )
 
 
+class CSVError(Exception):
+    """A problem with the uploaded file whose message is safe to show to the user."""
+
+
+# Tried in order. pandas already skips a UTF-8 byte-order mark, and latin-1 accepts any
+# byte, so latin-1 is the fallback that always decodes (possibly with wrong accented letters).
+ENCODINGS = ("utf-8", "utf-8-sig", "latin-1")
+
+
 @st.cache_data
-def load_csv(file_bytes: bytes) -> pd.DataFrame:
-    # Cached: re-runs don't re-parse the same file.
-    df = pd.read_csv(io.BytesIO(file_bytes))
+def load_csv(file_bytes: bytes) -> tuple[pd.DataFrame, str]:
+    """Returns (df, encoding used). Cached: re-runs don't re-parse the same file."""
+    if b"\x00" in file_bytes:
+        # NUL bytes never appear in a plain-text CSV; latin-1 would silently turn a
+        # UTF-16 or binary file into garbage columns.
+        raise CSVError("This file doesn't look like a plain-text CSV (it may be UTF-16 or a "
+                       "binary file). Save it as 'CSV UTF-8' and upload it again.")
+    for encoding in ENCODINGS:
+        try:
+            df = pd.read_csv(io.BytesIO(file_bytes), encoding=encoding)
+            break
+        except UnicodeDecodeError:
+            continue
+        except pd.errors.EmptyDataError:
+            raise CSVError("This file is empty: no columns were found. "
+                           "Please check it and upload another one.")
+        except pd.errors.ParserError as e:
+            detail = str(e).split("C error:")[-1].strip()
+            raise CSVError(f"This file couldn't be read as a CSV ({detail}). Check that every "
+                           "row has the same number of columns and that quotes are closed.")
+    else:
+        raise CSVError("This file's text encoding couldn't be read. Save it as 'CSV UTF-8' "
+                       "and upload it again.")
     # Drop rows and columns that are completely empty (common in messy exports).
-    return df.dropna(how="all").dropna(axis=1, how="all")
+    return df.dropna(how="all").dropna(axis=1, how="all"), encoding
 
 
 def build_history(messages: list, max_turns: int = 5) -> list:
@@ -96,10 +125,17 @@ if uploaded.size > MAX_MB * 1024 * 1024:
     st.error(f"File is too large. The limit is {MAX_MB} MB.")
     st.stop()
 
-df = load_csv(uploaded.getvalue())
+try:
+    df, encoding = load_csv(uploaded.getvalue())
+except CSVError as e:
+    st.error(str(e))
+    st.stop()
 if df.empty:
     st.error("This file has no data in it (all cells are empty). Please check it and upload another one.")
     st.stop()
+if encoding == "latin-1":
+    st.caption("This file isn't UTF-8, so it was read as Latin-1. If some accented letters "
+               "look wrong, save it as 'CSV UTF-8' and upload it again.")
 context = build_data_context(df)
 
 # A new file means a new conversation.

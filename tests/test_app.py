@@ -48,3 +48,45 @@ def test_raw_output_shown_directly_when_no_insight(ask):
     at = ask(None)
     assert raw_result_expanders(at) == []
     assert any("RAW-OUTPUT 6" in c.value for c in at.code)
+
+
+# ---------- loading bad files ----------
+def upload(data: bytes, name="data.csv"):
+    """Upload a file and return the app after it has processed it."""
+    at = AppTest.from_file(APP, default_timeout=30)
+    at.run()
+    at.file_uploader[0].set_value((name, data, "text/csv")).run()
+    assert not at.exception   # never a raw traceback
+    return at
+
+
+def errors_shown(at):
+    return " ".join(e.value for e in at.error)
+
+
+def test_non_utf8_csv_is_read_as_latin1():
+    at = upload(b"name,city\nJos\xe9,M\xfcnchen\n")
+    assert errors_shown(at) == ""
+    assert at.metric[0].value == "1"                      # Rows
+    assert at.dataframe[0].value["name"].tolist() == ["José"]
+    assert any("Latin-1" in c.value for c in at.caption)
+
+
+def test_utf8_csv_has_no_encoding_note():
+    at = upload("name\nJosé\n".encode("utf-8"))
+    assert errors_shown(at) == ""
+    assert not any("Latin-1" in c.value for c in at.caption)
+
+
+def test_broken_csv_shows_plain_message():
+    at = upload(b"a,b\n1,2\n3,4,5,6\n")
+    msg = errors_shown(at)
+    assert "couldn't be read as a CSV" in msg and "line 3" in msg
+
+
+def test_empty_file_shows_plain_message():
+    assert "no columns were found" in errors_shown(upload(b""))
+
+
+def test_utf16_file_is_rejected_not_garbled():
+    assert "plain-text CSV" in errors_shown(upload("a,b\n1,2\n".encode("utf-16")))
