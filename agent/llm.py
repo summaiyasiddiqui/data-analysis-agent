@@ -10,8 +10,11 @@ from google.genai import errors, types
 from agent.prompts import SYSTEM_PROMPT
 
 load_dotenv()
-client = genai.Client()
 MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
+
+# Created on first use, not at import: importing this module (in tests, or before the
+# key is configured) must not need an API key.
+_client = None
 
 # A "tool" is a function the model can ask us to run. We describe it here.
 # The model never runs anything: it returns the arguments, and WE decide what to do.
@@ -32,10 +35,22 @@ class LLMError(Exception):
     """An LLM problem whose message is safe to show to the user."""
 
 
+def get_client():
+    global _client
+    if _client is None:
+        try:
+            _client = genai.Client()   # reads GEMINI_API_KEY from the environment
+        except ValueError:
+            # The SDK raises ValueError when no API key is set.
+            raise LLMError("No Gemini API key is set. Add GEMINI_API_KEY to .env "
+                           "(or to the app's secrets when deployed).")
+    return _client
+
+
 def generate_with_retry(**kwargs):
     for attempt in range(4):
         try:
-            return client.models.generate_content(**kwargs)
+            return get_client().models.generate_content(**kwargs)
         except errors.ServerError:
             # 503 etc.: temporary, so wait longer after each failure (2s, 4s, 8s).
             if attempt == 3:

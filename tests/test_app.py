@@ -18,10 +18,6 @@ def fake_result(insight):
 @pytest.fixture
 def ask(monkeypatch):
     """Upload a CSV, ask one question, and return the app after it answers."""
-    # agent/llm.py creates the Gemini client at import time, and the client refuses to
-    # start without a key. This fake key is never used: answer_question is replaced below.
-    monkeypatch.setenv("GEMINI_API_KEY", "test-key-not-real")
-
     def run(insight):
         monkeypatch.setattr("agent.pipeline.answer_question",
                             lambda question, df, context, history: fake_result(insight))
