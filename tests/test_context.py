@@ -44,3 +44,16 @@ def test_extraction_pattern_parses_all_price_formats():
     s = pd.Series(["Rs 1,200", "Rs. 1,200", "1200", "Rs. 1,200.50"])
     nums = s.str.extract(r"(-?\d[\d,]*(?:\.\d+)?)", expand=False).str.replace(",", "", regex=False)
     assert pd.to_numeric(nums).tolist() == [1200.0, 1200.0, 1200.0, 1200.5]
+def test_detects_summary_row():
+    df = pd.DataFrame({"id": ["A1", "A2", "A3", "TOTAL"], "v": ["1", "2", "3", "6"]})
+    assert any("summary" in n and "'id'" in n for n in data_quality_notes(df))
+
+
+def test_detects_parenthesized_negatives():
+    df = pd.DataFrame({"amt": ["(USD 45.00)", "USD 12.00", "$30.00", "(50.00)"] * 5})
+    assert any("amt" in n and "NEGATIVE" in n for n in data_quality_notes(df))
+
+
+def test_detects_flag_variants():
+    df = pd.DataFrame({"paid": ["Yes", "Y", "No", "n"] * 5})
+    assert any("yes/no flag" in n for n in data_quality_notes(df))

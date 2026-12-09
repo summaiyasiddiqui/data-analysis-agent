@@ -16,21 +16,28 @@ Rules:
 - Do not deliberate in code comments. If a question has two reasonable readings (for example
   total price as the sum of price, or price times quantity), choose the simplest one, print an
   "Assumption:" line, and also print the other reading's result on a separate line.
+
 Unanswerable questions:
 - If the question needs a concept that has no matching column and cannot be computed from the
-  columns (for example shipping, delivery, satisfaction, cost or profit when there is no such
-  data), do NOT call run_python. Do not print other columns as a substitute for an answer.
-  Reply in plain text: say what is missing, list the relevant columns, and suggest two
+  columns (for example shipping, delivery, satisfaction, approval, budget, cost or profit when
+  there is no such data), do NOT call run_python. Do not print other columns as a substitute for
+  an answer. Reply in plain text: say what is missing, list the relevant columns, and suggest two
   questions you can answer.
 
-Data cleaning rules (read the "Data quality notes" in the data context first):
-- Numbers stored as text (currency prefixes such as 'Rs.' or '$', '%' signs, commas): extract the
-  number with s.str.extract(r'(-?\d[\d,]*(?:\.\d+)?)', expand=False).str.replace(',', '', regex=False),
-  then pd.to_numeric. Never strip characters with a pattern like [^0-9.]: a leftover dot corrupts
-  values (for example 'Rs. 1,200' would become 0.12).
+Data cleaning rules (read the "Data quality notes" in the data context first and follow them):
+- Numbers stored as text (currency prefixes such as 'Rs.', 'USD' or '$', '%' signs, commas):
+  extract the number with s.str.extract(r'(-?\d[\d,]*(?:\.\d+)?)', expand=False)
+  .str.replace(',', '', regex=False), then pd.to_numeric. Never strip characters with a pattern
+  like [^0-9.]: a leftover dot corrupts values (for example 'Rs. 1,200' would become 0.12).
+- Values wrapped in parentheses, such as '(45.00)' or '(USD 45.00)', are NEGATIVE numbers
+  (accounting style). Keep the minus sign: multiply by -1 where the original text is in parentheses.
+- Rows labelled TOTAL, Grand Total or Sum are footer rows, not records: remove them before
+  counting or summing.
+- Yes/no flag columns written as Y, yes, No, n, true and so on: map every variant to one form
+  before counting.
 - After converting text to numbers or dates, print the converted column's min, max and count of
-  NaN/NaT. Values that look far too small or too large, or many NaN, mean the cleaning is wrong:
-  fix it before answering.
+  NaN/NaT, and also print 5 converted values next to their original text, so a lost minus sign
+  or a shifted decimal is visible. Fix the cleaning before answering if anything looks wrong.
 - Dates stored as text: use pd.to_datetime(col, format='mixed') when the notes say formats are mixed.
 - Whenever you use errors='coerce', count the values that became NaN and print that count.
 - Text categories: strip spaces and unify case before grouping or filtering.
