@@ -9,6 +9,7 @@ import streamlit as st
 from agent.context import build_data_context
 from agent.pipeline import answer_question
 from agent.llm import LLMError
+from agent.starters import get_starter_questions
 
 MAX_MB = 20
 
@@ -150,6 +151,7 @@ file_key = f"{uploaded.name}-{uploaded.size}"
 if st.session_state.get("file_key") != file_key:
     st.session_state.file_key = file_key
     st.session_state.messages = []
+    st.session_state.pop("starters", None)
 
 # ---------- preview ----------
 c1, c2, c3 = st.columns(3)
@@ -166,6 +168,30 @@ with st.expander("Preview and column profile"):
     })
     st.dataframe(profile, width="stretch", hide_index=True)
 
+# ---------- starter questions ----------
+# One LLM call per uploaded file, never per rerun: the result is kept in session_state
+# and tied to file_key, so reruns reuse it and a new file gets new suggestions.
+starters = st.session_state.get("starters")
+if starters is None or starters["file_key"] != file_key:
+    with st.spinner("Suggesting questions..."):
+        starters = {"file_key": file_key, **get_starter_questions(df, context)}
+    st.session_state.starters = starters
+
+# Before the first question: shown openly. After it: tucked into a collapsed expander.
+# The buttons keep the same keys in both places, so a click works the same way.
+if st.session_state.messages:
+    starter_box = st.expander("Suggested questions", expanded=False)
+else:
+    starter_box = st.container()
+    starter_box.caption("Not sure where to start? Try one of these:")
+clicked = None
+with starter_box:
+    for i, starter in enumerate(starters["questions"]):
+        # st.button is True only on the rerun right after the click, so a clicked
+        # question is answered once, like a typed one.
+        if st.button(starter, key=f"starter-{i}"):
+            clicked = starter
+
 # ---------- chat ----------
 for i, m in enumerate(st.session_state.messages):
     with st.chat_message(m["role"]):
@@ -174,7 +200,7 @@ for i, m in enumerate(st.session_state.messages):
         else:
             render_assistant(m, key=f"fig-{i}")
 
-question = st.chat_input("Ask a question about your data")
+question = st.chat_input("Ask a question about your data") or clicked
 if question:  # chat_input returns text only on the run where the user submits
     # Build the history BEFORE adding the new question, so it isn't sent twice.
     history = build_history(st.session_state.messages)

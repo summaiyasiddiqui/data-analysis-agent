@@ -51,3 +51,16 @@ Conversation rules:
 - Every run starts from the ORIGINAL df. Variables and columns created in earlier
   code do not exist anymore, so recreate whatever you need.
 """
+
+# Used once per uploaded file by agent/starters.py, to suggest starter questions.
+# Separate from SYSTEM_PROMPT on purpose: it is never used by the pipeline or the eval.
+STARTER_QUESTIONS_PROMPT = """Suggest 3 to 5 questions that a non-technical user could ask about the dataset described below.
+
+Rules:
+- Use only the columns listed in the data context. Every question must be answerable from them.
+- Include one simple aggregate question (a total, an average or a count).
+- Include one question that groups by a category column.
+- If there is a date column, include one question about a trend over time or a chart.
+- Each question is one sentence of at most 15 words. Write column names as they appear.
+- Reply with a JSON array of strings and nothing else.
+"""

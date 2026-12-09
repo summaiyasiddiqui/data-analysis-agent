@@ -8,7 +8,7 @@ from dotenv import load_dotenv
 from google import genai
 from google.genai import errors, types
 
-from agent.prompts import SYSTEM_PROMPT
+from agent.prompts import STARTER_QUESTIONS_PROMPT, SYSTEM_PROMPT
 
 load_dotenv()
 MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
@@ -74,9 +74,9 @@ def get_client():
     return _client
 
 
-def generate_with_retry(**kwargs):
-    for attempt in range(4):
-        last = attempt == 3
+def generate_with_retry(max_attempts: int = 4, **kwargs):
+    for attempt in range(max_attempts):
+        last = attempt == max_attempts - 1
         try:
             return get_client().models.generate_content(**kwargs)
         except errors.ServerError:
@@ -189,6 +189,24 @@ def summarize_result(question: str, output: str) -> dict:
         "If the result starts with an 'Assumption:' line, mention that assumption."
     )
     response = generate_with_retry(model=MODEL, contents=prompt)
+    return {"text": _text_or_error(response), "tokens": _tokens(response)}
+
+
+def suggest_questions(data_context: str) -> dict:
+    """Third kind of call, made once per uploaded file: starter questions as raw JSON text.
+
+    Only one attempt: suggestions are optional, so an outage must not keep the page waiting
+    through the 2s/4s/8s retries. The caller (agent/starters.py) parses the text defensively.
+    """
+    response = generate_with_retry(
+        max_attempts=1,
+        model=MODEL,
+        contents=f"{STARTER_QUESTIONS_PROMPT}\nData context:\n{data_context}",
+        config=types.GenerateContentConfig(
+            response_mime_type="application/json",
+            response_json_schema={"type": "array", "items": {"type": "string"}},
+        ),
+    )
     return {"text": _text_or_error(response), "tokens": _tokens(response)}
 
 

@@ -106,3 +106,94 @@ def test_chart_is_rendered(ask):
     fig_json = px.bar(x=["a", "b"], y=[1, 2]).to_json()
     at = ask("A chart.", fig_json)
     assert len(at.get("plotly_chart")) == 1
+
+
+# ---------- starter questions (Plan Step 4) ----------
+import json  # noqa: E402
+
+STARTERS = ["What is the total of a?", "How many rows are there for each b?",
+            "Show a chart of a by b."]
+
+
+def starter_buttons(at):
+    return [b for b in at.button if (b.key or "").startswith("starter-")]
+
+
+@pytest.fixture
+def starter_app(monkeypatch):
+    """App after a CSV upload, with the suggestion call and the pipeline faked."""
+    calls, asked = [], []
+
+    def fake_suggest(context):
+        calls.append(context)
+        return {"text": json.dumps(STARTERS), "tokens": (300, 40)}
+
+    def fake_answer(question, df, context, history):
+        asked.append(question)
+        return fake_result("Answer.")
+
+    monkeypatch.setattr("agent.llm.suggest_questions", fake_suggest)
+    monkeypatch.setattr("agent.pipeline.answer_question", fake_answer)
+    at = AppTest.from_file(APP, default_timeout=30)
+    at.run()
+    at.file_uploader[0].set_value(CSV).run()
+    assert not at.exception
+    return at, calls, asked
+
+
+def test_suggestions_shown_as_buttons(starter_app):
+    at, calls, _ = starter_app
+    assert [b.label for b in starter_buttons(at)] == STARTERS
+    assert len(calls) == 1
+
+
+def test_suggestion_call_is_made_once_per_file(starter_app):
+    at, calls, _ = starter_app
+    at.run()
+    at.run()
+    at.chat_input[0].set_value("A typed question").run()
+    starter_buttons(at)[1].click().run()
+    assert len(calls) == 1      # reruns, a typed question and a click reuse the cached result
+
+
+def test_clicking_a_suggestion_adds_one_chat_turn(starter_app):
+    at, _, asked = starter_app
+    starter_buttons(at)[0].click().run()
+    assert asked == [STARTERS[0]]                          # same pipeline as typing
+    assert [m.name for m in at.chat_message] == ["user", "assistant"]
+    assert at.chat_message[0].markdown[0].value == STARTERS[0]
+    at.run()
+    assert asked == [STARTERS[0]]                          # not run again on a rerun
+    assert len(at.chat_message) == 2
+
+
+def test_new_file_gets_new_suggestions(starter_app):
+    at, calls, _ = starter_app
+    at.file_uploader[0].set_value(("other.csv", b"x,y\n1,2\n3,4\n", "text/csv")).run()
+    assert len(calls) == 2
+
+
+def test_failed_suggestion_call_shows_fallback_without_error(monkeypatch):
+    def boom(context):
+        raise RuntimeError("service down")
+    monkeypatch.setattr("agent.llm.suggest_questions", boom)
+    at = upload(CSV[1])
+    assert len(starter_buttons(at)) == 3                   # generic questions from column names
+    assert errors_shown(at) == "" and len(at.warning) == 0
+
+
+def suggestion_expanders(at):
+    return [e for e in at.expander if e.label == "Suggested questions"]
+
+
+def test_suggestions_move_into_collapsed_expander_after_first_question(starter_app):
+    at, _, asked = starter_app
+    assert suggestion_expanders(at) == []                  # shown openly before any question
+    starter_buttons(at)[0].click().run()
+    at.run()                                               # the next normal rerun
+    [box] = suggestion_expanders(at)
+    assert box.proto.expanded is False                     # collapsed
+    assert [b.label for b in box.button] == STARTERS       # the buttons live inside it
+    box.button[2].click().run()                            # and still work from there
+    assert asked == [STARTERS[0], STARTERS[2]]
+    assert len(at.chat_message) == 4

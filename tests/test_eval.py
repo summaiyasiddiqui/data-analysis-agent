@@ -54,3 +54,13 @@ def test_summary_counts_each_case(monkeypatch):
     assert s["accuracy_pct"] == 50.0               # the empty reply is a failure
     assert s["empty_replies_counted_as_failed"] == 1
     assert s["llm_errors_excluded"] == 1           # the outage is not in the denominator
+
+
+def test_eval_never_asks_for_starter_questions(monkeypatch):
+    # Run the REAL pipeline with only its two LLM calls faked; a starter-question call fails.
+    from agent import llm, pipeline
+    monkeypatch.setattr(llm, "suggest_questions", raises(AssertionError("called during eval")))
+    monkeypatch.setattr(pipeline, "ask_for_code", lambda *a, **k: {
+        "code": "print(df['revenue'].sum())", "text": None, "tokens": (1, 1)})
+    monkeypatch.setattr(pipeline, "summarize_result", lambda q, o: {"text": "ok", "tokens": (1, 1)})
+    assert run_eval.run_question(Q)["status"] == "ok"
