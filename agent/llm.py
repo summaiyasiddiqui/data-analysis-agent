@@ -36,6 +36,14 @@ class LLMError(Exception):
     """An LLM problem whose message is safe to show to the user."""
 
 
+class EmptyReplyError(LLMError):
+    """The model answered, but with nothing usable: blocked, empty, or a tool call without code.
+
+    Unlike outages, rate limits or a missing key, this is the model's answer to the
+    question, so the evaluation counts it as a wrong answer instead of excluding it.
+    """
+
+
 def _network_error_types() -> tuple:
     """Connection and timeout errors. The SDK sends requests with httpx or its fork httpx2,
     depending on what is installed, so we collect TransportError from whichever exists."""
@@ -106,7 +114,7 @@ def _check_not_blocked(response):
         reason = response.candidates[0].finish_reason
         blocked = reason is not None and getattr(reason, "name", str(reason)) in BLOCKED_FINISH
     if blocked:
-        raise LLMError("The AI service declined to answer this request. Try rephrasing the question.")
+        raise EmptyReplyError("The AI service declined to answer this request. Try rephrasing the question.")
 
 
 def _text_or_error(response) -> str:
@@ -114,7 +122,7 @@ def _text_or_error(response) -> str:
     _check_not_blocked(response)
     text = response.text
     if not text or not text.strip():
-        raise LLMError("The AI service returned an empty answer. Please try again.")
+        raise EmptyReplyError("The AI service returned an empty answer. Please try again.")
     return text
 
 
@@ -164,7 +172,7 @@ def ask_for_code(question: str, data_context: str, history: list | None = None,
     if calls:
         code = (calls[0].args or {}).get("code")
         if not isinstance(code, str) or not code.strip():
-            raise LLMError("The AI service returned an incomplete answer. Please try again.")
+            raise EmptyReplyError("The AI service returned an incomplete answer. Please try again.")
         return {"code": code, "text": None, "tokens": tokens}
     return {"code": None, "text": _text_or_error(response), "tokens": tokens}
 
