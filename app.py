@@ -65,6 +65,13 @@ def render_assistant(m: dict, key: str):
                  "or name the columns you mean.")
         with st.expander("Technical details"):
             st.code(m["error"], language=None)
+    if m.get("insight"):
+        st.write(m["insight"])
+        if m.get("output"):
+            with st.expander("Show raw result"):
+                st.code(m["output"], language=None)
+    elif m.get("output"):
+        st.code(m["output"], language=None)
     if m.get("fig_json"):
         st.plotly_chart(pio.from_json(m["fig_json"]), use_container_width=True, key=key)
     if m.get("code"):
