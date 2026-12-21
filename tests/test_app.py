@@ -261,7 +261,8 @@ def test_switching_source_resets_chat_and_suggestions(picker_app):
     assert len(calls) == 2                                       # new suggestions
 
     at.radio(key="source").set_value(SALES).run()                # back again: still a fresh chat
-    assert len(at.chat_message) == 0 and len(calls) == 3
+    assert len(at.chat_message) == 0
+    assert len(calls) == 2                                       # sales suggestions come from the shared cache
     assert asked == ["Total revenue?"]                           # nothing re-run on switching
 
 
@@ -280,3 +281,67 @@ def test_visitor_note_shown_before_any_data_is_chosen():
     at.run()
     note = " ".join(i.value for i in at.info)
     assert "sample datasets" in note and "sensitive" in note and "improve its products" in note
+
+
+# ---------- shared starter suggestions for the built-in samples ----------
+import streamlit as st  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def clear_shared_caches():
+    """st.cache_data is shared by the whole test process: start every test empty."""
+    st.cache_data.clear()
+    yield
+    st.cache_data.clear()
+
+
+def new_visitor():
+    at = AppTest.from_file(APP, default_timeout=30)
+    at.run()
+    return at
+
+
+def test_sample_suggestions_are_shared_across_visitors(monkeypatch):
+    calls = []
+    monkeypatch.setattr("agent.llm.suggest_questions",
+                        lambda c: calls.append(c) or {"text": json.dumps(STARTERS), "tokens": (1, 1)})
+    for _ in range(3):                                  # three separate sessions
+        at = new_visitor()
+        at.radio(key="source").set_value(SALES).run()
+        assert [b.label for b in starter_buttons(at)] == STARTERS
+    assert len(calls) == 1                              # one model call for all of them
+
+
+def test_fallback_suggestions_are_never_shared(monkeypatch):
+    mode, calls = ["fail"], []
+
+    def suggest(context):
+        calls.append(context)
+        if mode[0] == "fail":
+            raise RuntimeError("service down")
+        return {"text": json.dumps(STARTERS), "tokens": (1, 1)}
+
+    monkeypatch.setattr("agent.llm.suggest_questions", suggest)
+    first = new_visitor()
+    first.radio(key="source").set_value(SALES).run()
+    assert [b.label for b in starter_buttons(first)] != STARTERS      # generic fallback shown
+
+    mode[0] = "ok"
+    second = new_visitor()
+    second.radio(key="source").set_value(SALES).run()
+    assert len(calls) == 2                                            # fallback was not cached: tried again
+    assert [b.label for b in starter_buttons(second)] == STARTERS
+
+    third = new_visitor()
+    third.radio(key="source").set_value(SALES).run()
+    assert len(calls) == 2                                            # the model result IS cached
+
+
+def test_uploaded_files_are_never_shared(monkeypatch):
+    calls = []
+    monkeypatch.setattr("agent.llm.suggest_questions",
+                        lambda c: calls.append(c) or {"text": json.dumps(STARTERS), "tokens": (1, 1)})
+    for _ in range(2):                                  # two visitors upload the same file
+        at = new_visitor()
+        at.file_uploader[0].set_value(CSV).run()
+    assert len(calls) == 2                              # each upload gets its own call

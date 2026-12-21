@@ -145,6 +145,36 @@ def reset_conversation():
     st.session_state.pop("starters", None)
 
 
+class _FallbackNotCached(Exception):
+    """Carries a fallback result out of the cached function below WITHOUT caching it:
+    st.cache_data stores nothing when the function raises."""
+
+    def __init__(self, result: dict):
+        super().__init__("fallback result, not cached")
+        self.result = result
+
+
+@st.cache_data(show_spinner=False)
+def _shared_sample_starters(sample_name: str, data_context: str, _df: pd.DataFrame) -> dict:
+    """Starter questions for a built-in sample, shared by every visitor of this server, so
+    each sample costs one LLM call per server start instead of one per visitor.
+    Only model results are cached; a fallback is retried by the next visitor.
+    (_df starts with an underscore, so it is not part of the cache key.)"""
+    result = get_starter_questions(_df, data_context)
+    if result["source"] != "llm":
+        raise _FallbackNotCached(result)
+    return result
+
+
+def starters_for(df: pd.DataFrame, data_context: str, sample_name: str | None) -> dict:
+    if sample_name is None:   # an uploaded file: private to this session, never shared
+        return get_starter_questions(df, data_context)
+    try:
+        return _shared_sample_starters(sample_name, data_context, df)
+    except _FallbackNotCached as e:
+        return e.result
+
+
 # ---------- data source ----------
 # Upload is the default, so no LLM call happens until the visitor picks some data.
 st.info(VISITOR_NOTE)
@@ -201,10 +231,12 @@ with st.expander("Preview and column profile"):
 # ---------- starter questions ----------
 # One LLM call per uploaded file, never per rerun: the result is kept in session_state
 # and tied to file_key, so reruns reuse it and a new file gets new suggestions.
+# Built-in samples share one model result across all visitors (see starters_for).
 starters = st.session_state.get("starters")
 if starters is None or starters["file_key"] != file_key:
     with st.spinner("Suggesting questions..."):
-        starters = {"file_key": file_key, **get_starter_questions(df, context)}
+        sample_name = None if source == UPLOAD else file_name
+        starters = {"file_key": file_key, **starters_for(df, context, sample_name)}
     st.session_state.starters = starters
 
 # Before the first question: shown openly. After it: tucked into a collapsed expander.
