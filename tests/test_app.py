@@ -8,6 +8,19 @@ from streamlit.testing.v1 import AppTest
 APP = str(Path(__file__).resolve().parent.parent / "app.py")
 CSV = ("sample.csv", b"a,b\n1,x\n2,y\n3,x\n", "text/csv")
 
+_real_from_file = AppTest.from_file
+
+
+@pytest.fixture(autouse=True)
+def isolated_secrets(monkeypatch):
+    """Every AppTest gets its own non-empty secrets dict. AppTest then never reads a
+    secrets.toml on this machine, so a real ACCESS_CODE or limit can't leak into tests."""
+    def from_file(*args, **kwargs):
+        at = _real_from_file(*args, **kwargs)
+        at.secrets["TEST_ONLY_ISOLATION"] = "1"
+        return at
+    monkeypatch.setattr(AppTest, "from_file", staticmethod(from_file))
+
 
 def fake_result(insight, fig_json=None):
     return {"code": "print(df['a'].sum())", "text": None, "insight": insight,
@@ -289,10 +302,13 @@ import streamlit as st  # noqa: E402
 
 @pytest.fixture(autouse=True)
 def clear_shared_caches():
-    """st.cache_data is shared by the whole test process: start every test empty."""
+    """Caches are shared by the whole test process (the daily counter is a cache_resource):
+    start every test empty."""
     st.cache_data.clear()
+    st.cache_resource.clear()
     yield
     st.cache_data.clear()
+    st.cache_resource.clear()
 
 
 def new_visitor():
@@ -345,3 +361,310 @@ def test_uploaded_files_are_never_shared(monkeypatch):
         at = new_visitor()
         at.file_uploader[0].set_value(CSV).run()
     assert len(calls) == 2                              # each upload gets its own call
+
+
+# ---------- Step 6: limits and access code ----------
+import datetime as dt  # noqa: E402
+
+from agent.llm import LLMError  # noqa: E402
+
+SECRET_CODE = "correct-horse-42"
+
+
+def limited_app(monkeypatch, result=None, suggest_fails=False, **secrets):
+    """Upload CSV with the given secrets; the pipeline and starter call are faked and counted."""
+    asked, suggested = [], []
+
+    def suggest(context):
+        suggested.append(context)
+        if suggest_fails:
+            raise RuntimeError("down")
+        return {"text": json.dumps(STARTERS), "tokens": (1, 1)}
+
+    monkeypatch.setattr("agent.llm.suggest_questions", suggest)
+    monkeypatch.setattr("agent.pipeline.answer_question",
+                        lambda q, df, c, h: asked.append(q) or dict(result or fake_result(None)))
+    at = AppTest.from_file(APP, default_timeout=30)
+    at.secrets.update(secrets)
+    at.run()
+    return at, asked, suggested
+
+
+def ask_q(at, text="Q?"):
+    at.chat_input[0].set_value(text).run()
+    assert not at.exception
+
+
+def page_text(at):
+    return " ".join(e.value for kind in ("info", "warning", "error") for e in getattr(at, kind))
+
+
+# --- access code ---
+
+def test_no_access_code_means_no_gate(monkeypatch):
+    at, _, _ = limited_app(monkeypatch)
+    assert len(at.text_input) == 0 and len(at.radio) == 1      # straight to the app
+
+
+def test_empty_access_code_means_no_gate(monkeypatch):
+    at, _, _ = limited_app(monkeypatch, ACCESS_CODE="")
+    assert len(at.text_input) == 0 and len(at.radio) == 1
+
+
+def test_access_code_gate_blocks_until_correct(monkeypatch):
+    at, _, suggested = limited_app(monkeypatch, ACCESS_CODE=SECRET_CODE)
+    assert len(at.radio) == 0 and at.text_input[0].label == "Access code"
+    at.text_input[0].input("wrong").run()
+    assert len(at.radio) == 0 and "isn't right. 4 attempt(s) left" in page_text(at)
+    at.text_input[0].input(SECRET_CODE).run()
+    assert not at.exception and len(at.text_input) == 0 and len(at.radio) == 1
+    assert suggested == []                                     # nothing sent before the gate opened
+
+
+def test_access_code_never_appears_on_the_page(monkeypatch):
+    at, _, _ = limited_app(monkeypatch, ACCESS_CODE=SECRET_CODE)
+    at.text_input[0].input("wrong").run()
+    at.text_input[0].input(SECRET_CODE).run()
+    at.file_uploader[0].set_value(CSV).run()
+    ask_q(at)
+    shown = [str(e.value) for kind in ("title", "markdown", "caption", "info", "warning",
+                                       "error", "code", "text") for e in getattr(at, kind)]
+    assert not any(SECRET_CODE in v for v in shown)
+    state = at.session_state                                   # typed code not kept
+    assert "access_code_input" not in state or state["access_code_input"] == ""
+
+
+def test_app_source_never_prints_or_logs_secrets():
+    import ast
+    tree = ast.parse(open(APP, encoding="utf-8").read())
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call) and getattr(node.func, "id", "") == "print":
+            raise AssertionError("print() in app.py")
+        if isinstance(node, ast.Attribute) and node.attr in {"debug", "info", "warning", "error",
+                                                              "exception", "critical"}:
+            assert getattr(node.value, "id", "") == "st", "logging call in app.py"
+    for name in ("ACCESS_CODE", "entered"):     # the code is only ever compared, never shown
+        uses = [n for n in ast.walk(tree) if isinstance(n, ast.Call)
+                and getattr(n.func, "attr", "") in {"write", "markdown", "error", "info", "warning",
+                                                    "caption", "code", "text"}
+                and any(isinstance(x, ast.Name) and x.id == name for a in n.args for x in ast.walk(a))]
+        assert uses == [], name
+
+
+def test_wrong_access_codes_are_limited_per_session(monkeypatch):
+    at, _, suggested = limited_app(monkeypatch, ACCESS_CODE=SECRET_CODE)
+    for i in range(5):
+        at.text_input[0].input(f"wrong-{i}").run()
+    assert len(at.text_input) == 0 and "Too many wrong" in page_text(at)
+    at.run()
+    assert len(at.text_input) == 0 and len(at.radio) == 0      # still locked on rerun
+    assert suggested == []
+
+
+def test_same_wrong_code_twice_counts_twice(monkeypatch):
+    at, _, _ = limited_app(monkeypatch, ACCESS_CODE=SECRET_CODE)
+    at.text_input[0].input("wrong").run()
+    at.text_input[0].input("wrong").run()
+    assert "3 attempt(s) left" in page_text(at)
+    at.run()                                                   # a plain rerun is not an attempt
+    assert "3 attempt(s) left" in page_text(at)
+
+
+def test_fourth_try_can_still_succeed(monkeypatch):
+    at, _, _ = limited_app(monkeypatch, ACCESS_CODE=SECRET_CODE)
+    for i in range(4):
+        at.text_input[0].input(f"wrong-{i}").run()
+    at.text_input[0].input(SECRET_CODE).run()
+    assert not at.exception and len(at.radio) == 1
+
+
+# --- per-session limit ---
+
+def test_session_limit_stops_questions(monkeypatch):
+    at, asked, _ = limited_app(monkeypatch, SESSION_LIMIT=2)
+    at.file_uploader[0].set_value(CSV).run()
+    ask_q(at, "one"); ask_q(at, "two")
+    assert asked == ["one", "two"]
+    assert at.chat_input[0].disabled and "limit for one visit" in page_text(at)
+
+
+def test_session_limit_survives_switching_data(monkeypatch):
+    at, asked, _ = limited_app(monkeypatch, SESSION_LIMIT=1)
+    at.file_uploader[0].set_value(CSV).run()
+    ask_q(at, "one")
+    at.radio(key="source").set_value(SALES).run()
+    assert at.chat_input[0].disabled                           # a new file is not a new allowance
+
+
+def test_session_limit_ignores_data_loads(monkeypatch):
+    at, asked, suggested = limited_app(monkeypatch, SESSION_LIMIT=1)
+    at.file_uploader[0].set_value(CSV).run()
+    at.radio(key="source").set_value(SALES).run()
+    at.radio(key="source").set_value(MESSY).run()
+    assert len(suggested) == 3 and not at.chat_input[0].disabled
+    ask_q(at, "one")
+    assert asked == ["one"]
+
+
+# --- daily limit ---
+
+def test_question_counts_attempts_plus_insight(monkeypatch):
+    # 8 requests a day. Starter call = 1; each question = 2 attempts + 1 insight = 3.
+    res = dict(fake_result("An insight"), attempts=2)
+    at, asked, _ = limited_app(monkeypatch, result=res, DAILY_LIMIT=8)
+    at.file_uploader[0].set_value(CSV).run()                   # 1 -> 7 left
+    ask_q(at, "one")                                           # 3 -> 4 left
+    ask_q(at, "two")                                           # 4 left: allowed -> 1 left
+    ask_q(at, "three")                                         # refused
+    assert asked == ["one", "two"] and "midnight UTC" in page_text(at)
+
+
+def test_question_without_insight_counts_attempts_only(monkeypatch):
+    at, asked, _ = limited_app(monkeypatch, result=fake_result(None), DAILY_LIMIT=6)
+    at.file_uploader[0].set_value(CSV).run()                   # 1 -> 5 left
+    ask_q(at, "one")                                           # 1 -> 4 left
+    ask_q(at, "two")                                           # 4 left: allowed
+    assert asked == ["one", "two"]
+
+
+def test_refused_question_does_not_use_session_allowance(monkeypatch):
+    at, asked, _ = limited_app(monkeypatch, DAILY_LIMIT=4, SESSION_LIMIT=1)
+    at.file_uploader[0].set_value(CSV).run()                   # 3 left: below headroom
+    ask_q(at, "one")
+    assert asked == [] and not at.chat_input[0].disabled
+    assert len(at.chat_message) == 0
+
+
+def test_llm_error_counts_the_full_four(monkeypatch):
+    def broken(q, df, c, h):
+        raise LLMError("The free usage limit was reached. Please wait a minute and try again.")
+
+    at, _, _ = limited_app(monkeypatch, DAILY_LIMIT=9)
+    monkeypatch.setattr("agent.pipeline.answer_question", broken)
+    at.file_uploader[0].set_value(CSV).run()                   # 1 -> 8
+    ask_q(at, "one")                                           # error: 4 -> 4
+    assert "free usage limit" in page_text(at)
+    calls = []
+    monkeypatch.setattr("agent.pipeline.answer_question",
+                        lambda q, df, c, h: calls.append(q) or fake_result(None))
+    ask_q(at, "two")                                           # 4 left: allowed, 1 used -> 3
+    ask_q(at, "three")                                         # refused
+    assert calls == ["two"]
+
+
+def _daily_counter_class():
+    """_DailyCounter from app.py on its own (importing app.py would run the whole page)."""
+    import ast
+    import threading
+    src = open(APP, encoding="utf-8").read()
+    node = next(n for n in ast.parse(src).body
+                if isinstance(n, ast.ClassDef) and n.name == "_DailyCounter")
+    ns = {"threading": threading}
+    exec(ast.get_source_segment(src, node), ns)
+    return ns["_DailyCounter"]
+
+
+def test_two_visitors_at_the_same_moment_cannot_both_reserve():
+    import threading
+    Counter = _daily_counter_class()
+    for _ in range(200):                                       # many rounds to give a race a chance
+        counter = Counter(4)                                   # room for exactly one question
+        start, results = threading.Barrier(2), []
+
+        def visitor():
+            start.wait()                                       # both ask at the same moment
+            results.append(counter.try_reserve(4))
+
+        threads = [threading.Thread(target=visitor) for _ in range(2)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+        assert sorted(results) == [False, True]
+
+
+def test_reserve_waits_for_the_lock():
+    import threading
+    counter = _daily_counter_class()(4)
+    done = threading.Event()
+    with counter._lock:                                        # another visitor is mid-update
+        t = threading.Thread(target=lambda: (counter.try_reserve(4), done.set()))
+        t.start()
+        assert not done.wait(0.3)                              # blocked: check and take are locked
+    t.join(5)
+    assert done.is_set() and counter.try_reserve(1) is False   # it took all 4
+
+
+def test_release_hands_back_unused_requests():
+    counter = _daily_counter_class()(4)
+    assert counter.try_reserve(4) and not counter.try_reserve(1)
+    counter.release(3)
+    assert counter.try_reserve(3) and not counter.try_reserve(1)
+
+
+def test_cached_sample_load_costs_nothing(monkeypatch):
+    at, _, suggested = limited_app(monkeypatch, DAILY_LIMIT=5)
+    at.radio(key="source").set_value(SALES).run()              # model call: 1 -> 4 left
+    second, asked, _ = limited_app(monkeypatch, DAILY_LIMIT=5)
+    second.radio(key="source").set_value(SALES).run()          # cached: still 4 left
+    ask_q(second, "one")
+    assert len(suggested) == 1 and asked == ["one"]
+
+
+def test_no_daily_requests_left_uses_generic_suggestions(monkeypatch):
+    at, _, suggested = limited_app(monkeypatch, DAILY_LIMIT=0)
+    at.file_uploader[0].set_value(CSV).run()
+    assert suggested == []                                     # model not called
+    assert len(starter_buttons(at)) >= 3 and not at.exception
+
+
+def test_failed_starter_call_still_counts(monkeypatch):
+    at, asked, suggested = limited_app(monkeypatch, suggest_fails=True, DAILY_LIMIT=4)
+    at.file_uploader[0].set_value(CSV).run()                   # sent, failed: 1 -> 3 left
+    ask_q(at, "one")
+    assert len(suggested) == 1 and asked == []
+
+
+def test_daily_limit_is_shared_by_all_visitors(monkeypatch):
+    a, asked_a, _ = limited_app(monkeypatch, DAILY_LIMIT=6)
+    a.file_uploader[0].set_value(CSV).run()                    # 1 -> 5
+    ask_q(a, "a1")                                             # 1 -> 4
+    b, asked_b, _ = limited_app(monkeypatch, DAILY_LIMIT=6)
+    b.file_uploader[0].set_value(CSV).run()                    # 1 -> 3: below headroom
+    ask_q(b, "b1")
+    assert asked_b == [] and "midnight UTC" in page_text(b)
+
+
+def test_daily_count_resets_at_utc_midnight(monkeypatch):
+    real = dt.datetime
+
+    class FakeNow(real):
+        current = real(2026, 12, 21, 23, 59, tzinfo=dt.timezone.utc)
+
+        @classmethod
+        def now(cls, tz=None):
+            return cls.current.astimezone(tz) if tz else cls.current.replace(tzinfo=None)
+
+    monkeypatch.setattr(dt, "datetime", FakeNow)
+    at, asked, _ = limited_app(monkeypatch, DAILY_LIMIT=5)
+    at.file_uploader[0].set_value(CSV).run()                   # 1 -> 4
+    ask_q(at, "before")                                        # 1 -> 3: below headroom
+    ask_q(at, "refused")
+    FakeNow.current = real(2026, 12, 22, 0, 0, tzinfo=dt.timezone.utc)
+    ask_q(at, "after midnight")
+    assert asked == ["before", "after midnight"]
+
+
+def test_bad_limit_values_fall_back_to_defaults(monkeypatch):
+    at, asked, _ = limited_app(monkeypatch, DAILY_LIMIT="lots", SESSION_LIMIT=-3)
+    at.file_uploader[0].set_value(CSV).run()
+    ask_q(at, "one")
+    assert asked == ["one"] and not at.exception
+
+
+def test_limits_are_not_in_the_agent_or_eval():
+    root = Path(APP).parent
+    for f in [*root.glob("agent/*.py"), *root.glob("eval/*.py")]:
+        text = f.read_text(encoding="utf-8")
+        for word in ("DAILY_LIMIT", "SESSION_LIMIT", "ACCESS_CODE", "st.secrets"):
+            assert word not in text, f"{word} in {f.name}"

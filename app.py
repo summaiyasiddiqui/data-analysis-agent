@@ -1,6 +1,9 @@
 # app.py - Streamlit UI. Streamlit re-runs this whole file on every interaction,
 # so anything that must survive (chat history) lives in st.session_state.
+import hmac
 import io
+import threading
+from datetime import datetime, timezone
 from pathlib import Path
 
 import pandas as pd
@@ -10,7 +13,7 @@ import streamlit as st
 from agent.context import build_data_context
 from agent.pipeline import answer_question
 from agent.llm import LLMError
-from agent.starters import get_starter_questions
+from agent.starters import fallback_questions, get_starter_questions
 
 MAX_MB = 20
 
@@ -42,6 +45,117 @@ PRIVACY_NOTE = (
 st.set_page_config(page_title="Data Analysis Agent", layout="wide")
 st.title("Chat with your CSV")
 st.caption(PRIVACY_NOTE)
+
+
+# ---------- limits and access (app only) ----------
+# All counting lives here, in the UI. agent/llm.py and agent/pipeline.py know nothing about
+# it, so the eval can never be blocked by these limits.
+# Values come from Streamlit secrets with the defaults below. Secret VALUES are never
+# printed, logged or put in a message; only their names appear in this file.
+
+def _secret(name: str, default=None):
+    try:
+        return st.secrets.get(name, default)
+    except FileNotFoundError:     # no secrets file at all (StreamlitSecretNotFoundError)
+        return default
+
+
+def _int_secret(name: str, default: int) -> int:
+    try:
+        value = int(_secret(name, default))
+    except (TypeError, ValueError):
+        return default            # a bad value falls back silently: never echo it
+    return value if value >= 0 else default
+
+
+DAILY_LIMIT = _int_secret("DAILY_LIMIT", 100)     # model requests per UTC day, whole app
+SESSION_LIMIT = _int_secret("SESSION_LIMIT", 15)  # questions per visitor session
+# The most requests one question can send: 3 code attempts (pipeline's max_retries=2)
+# plus 1 insight. A question only starts if this much daily headroom is left.
+QUESTION_HEADROOM = 4
+
+DAILY_LIMIT_MSG = ("This demo has used its AI requests for today. The limit resets at "
+                   "midnight UTC, so please come back then. Thanks for trying it!")
+SESSION_LIMIT_MSG = (f"You've asked {SESSION_LIMIT} questions, the limit for one visit. "
+                     "Thanks for trying the app!")
+
+
+class _DailyCounter:
+    """Check and take in ONE locked step, so two visitors asking at the same moment
+    can't both pass the check and overshoot the limit."""
+
+    def __init__(self, limit: int):
+        self._lock = threading.Lock()
+        self._limit = limit
+        self._used = 0
+
+    def try_reserve(self, n: int) -> bool:
+        with self._lock:
+            if self._limit - self._used < n:
+                return False
+            self._used += n
+            return True
+
+    def release(self, n: int):
+        """Hand back the part of a reservation that wasn't used."""
+        with self._lock:
+            self._used -= n
+
+
+@st.cache_resource(max_entries=2)
+def _daily_counter(utc_day: str) -> _DailyCounter:
+    """One counter per UTC day, shared by every session of this server: a new day
+    gets a fresh counter, which is the reset at midnight UTC.
+    The count is held in memory only, so it ALSO resets whenever the app restarts
+    (redeploy, sleep, crash). It is a spending guard, not an exact quota."""
+    return _DailyCounter(DAILY_LIMIT)
+
+
+def today_counter() -> _DailyCounter:
+    return _daily_counter(datetime.now(timezone.utc).strftime("%Y-%m-%d"))
+
+
+def requests_used(msg: dict) -> int:
+    """Requests one question sent to the model (never more than QUESTION_HEADROOM)."""
+    if "attempts" not in msg:
+        # An LLMError (or crash) gives no count, and llm.py may have retried inside it:
+        # assume the worst case.
+        return QUESTION_HEADROOM
+    return min(msg["attempts"] + (1 if msg.get("insight") else 0), QUESTION_HEADROOM)
+
+
+# Optional access code: off when ACCESS_CODE is missing or empty.
+ACCESS_CODE = str(_secret("ACCESS_CODE", "") or "")
+# Wrong attempts allowed per session. NOTE: a page refresh starts a new session and resets
+# this count, so it only slows down guessing by hand. It is NOT real brute-force protection.
+MAX_CODE_ATTEMPTS = 5
+
+
+def _check_access_code():
+    """Runs once per submitted code (on_change), before the script reruns."""
+    entered = st.session_state.get("access_code_input", "")
+    st.session_state.access_code_input = ""          # never keep the typed code around
+    if not entered:
+        return
+    if hmac.compare_digest(entered.encode("utf-8"), ACCESS_CODE.encode("utf-8")):
+        st.session_state.access_ok = True
+    else:
+        st.session_state.code_failures = st.session_state.get("code_failures", 0) + 1
+
+
+if ACCESS_CODE and not st.session_state.get("access_ok"):
+    failures = st.session_state.get("code_failures", 0)
+    if failures >= MAX_CODE_ATTEMPTS:
+        st.error("Too many wrong access codes. Ask the person who shared the link "
+                 "with you for the right one.")
+        st.stop()
+    st.info("This demo needs an access code. Ask the person who shared the link with you.")
+    st.text_input("Access code", type="password", key="access_code_input",
+                  on_change=_check_access_code)
+    if failures:
+        left = MAX_CODE_ATTEMPTS - failures
+        st.error(f"That access code isn't right. {left} attempt(s) left.")
+    st.stop()
 
 
 class CSVError(Exception):
@@ -159,16 +273,25 @@ def _shared_sample_starters(sample_name: str, data_context: str, _df: pd.DataFra
     """Starter questions for a built-in sample, shared by every visitor of this server, so
     each sample costs one LLM call per server start instead of one per visitor.
     Only model results are cached; a fallback is retried by the next visitor.
-    (_df starts with an underscore, so it is not part of the cache key.)"""
-    result = get_starter_questions(_df, data_context)
+    (_df starts with an underscore, so it is not part of the cache key.)
+    This body runs only on a cache miss, so a cached load costs no request."""
+    result = _counted_starters(_df, data_context)
     if result["source"] != "llm":
         raise _FallbackNotCached(result)
     return result
 
 
+def _counted_starters(df: pd.DataFrame, data_context: str) -> dict:
+    """The one place the starter call is made: adds 1 to today's count, or skips the
+    model and uses the generic questions when no daily requests are left."""
+    if not today_counter().try_reserve(1):
+        return {"questions": fallback_questions(df), "source": "fallback", "tokens": (0, 0)}
+    return get_starter_questions(df, data_context)
+
+
 def starters_for(df: pd.DataFrame, data_context: str, sample_name: str | None) -> dict:
     if sample_name is None:   # an uploaded file: private to this session, never shared
-        return get_starter_questions(df, data_context)
+        return _counted_starters(df, data_context)
     try:
         return _shared_sample_starters(sample_name, data_context, df)
     except _FallbackNotCached as e:
@@ -262,8 +385,25 @@ for i, m in enumerate(st.session_state.messages):
         else:
             render_assistant(m, key=f"fig-{i}")
 
-question = st.chat_input("Ask a question about your data") or clicked
+# Per-session limit: questions only (data loads don't count). Not reset when the data
+# source changes, so switching files doesn't give a visitor a new allowance.
+st.session_state.setdefault("questions_asked", 0)
+if st.session_state.questions_asked >= SESSION_LIMIT:
+    st.info(SESSION_LIMIT_MSG)
+    st.chat_input("Question limit reached for this visit", disabled=True)
+    question = None
+else:
+    question = st.chat_input("Ask a question about your data") or clicked
+
+# Reserve the worst case BEFORE asking, then hand back what wasn't used. The same counter
+# object is used for both, even if the answer finishes after midnight UTC.
+counter = today_counter()
+if question and not counter.try_reserve(QUESTION_HEADROOM):
+    st.warning(DAILY_LIMIT_MSG)       # not sent, and not counted against the visitor
+    question = None
+
 if question:  # chat_input returns text only on the run where the user submits
+    st.session_state.questions_asked += 1
     # Build the history BEFORE adding the new question, so it isn't sent twice.
     history = build_history(st.session_state.messages)
 
@@ -272,9 +412,16 @@ if question:  # chat_input returns text only on the run where the user submits
         st.write(question)
 
     with st.chat_message("assistant"):
-        with st.spinner("Thinking..."):
-            msg = answer(question, df, context, history)
+        used = QUESTION_HEADROOM
+        try:
+            with st.spinner("Thinking..."):
+                msg = answer(question, df, context, history)
+            used = requests_used(msg)
+        finally:
+            counter.release(QUESTION_HEADROOM - used)
         idx = len(st.session_state.messages)
         render_assistant(msg, key=f"fig-{idx}")
     st.session_state.messages.append(msg)
+    if st.session_state.questions_asked >= SESSION_LIMIT:
+        st.rerun()    # that was the last one: redraw now with the input box disabled
     st.caption(PRIVACY_NOTE)
