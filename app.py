@@ -1,6 +1,7 @@
 # app.py - Streamlit UI. Streamlit re-runs this whole file on every interaction,
 # so anything that must survive (chat history) lives in st.session_state.
 import io
+from pathlib import Path
 
 import pandas as pd
 import plotly.io as pio
@@ -12,6 +13,15 @@ from agent.llm import LLMError
 from agent.starters import get_starter_questions
 
 MAX_MB = 20
+
+# Demo data for visitors without a CSV of their own. Only these two files: never the
+# _truth/ copies or the other datasets used for evaluation.
+SAMPLE_DIR = Path(__file__).resolve().parent / "sample_data"
+SAMPLES = {
+    "Sample: sales (clean data)": "sales.csv",
+    "Sample: messy orders (messy data)": "messy_orders.csv",
+}
+UPLOAD = "Upload my own CSV"
 
 # One text, shown in both places. Keep it in step with what agent/context.py,
 # agent/llm.py and agent/pipeline.py actually send.
@@ -123,18 +133,31 @@ def render_assistant(m: dict, key: str):
         st.caption(f"Fixed automatically after {m['attempts'] - 1} retry(ies).")
 
 
-# ---------- upload ----------
-uploaded = st.file_uploader("Upload a CSV file", type="csv")
-if uploaded is None:
-    st.info("Upload a CSV to get started.")
-    st.stop()
+def reset_conversation():
+    """Switching the data source always starts a new chat with new suggestions."""
+    st.session_state.messages = []
+    st.session_state.pop("starters", None)
 
-if uploaded.size > MAX_MB * 1024 * 1024:
-    st.error(f"File is too large. The limit is {MAX_MB} MB.")
-    st.stop()
+
+# ---------- data source ----------
+# Upload is the default, so no LLM call happens until the visitor picks some data.
+source = st.radio("Data", [UPLOAD, *SAMPLES], horizontal=True, key="source",
+                  on_change=reset_conversation)
+if source == UPLOAD:
+    uploaded = st.file_uploader("Upload a CSV file", type="csv")
+    if uploaded is None:
+        st.info("Upload a CSV to get started, or pick a sample dataset above.")
+        st.stop()
+    if uploaded.size > MAX_MB * 1024 * 1024:
+        st.error(f"File is too large. The limit is {MAX_MB} MB.")
+        st.stop()
+    file_name, file_bytes = uploaded.name, uploaded.getvalue()
+else:
+    file_name = SAMPLES[source]
+    file_bytes = (SAMPLE_DIR / file_name).read_bytes()
 
 try:
-    df, encoding = load_csv(uploaded.getvalue())
+    df, encoding = load_csv(file_bytes)
 except CSVError as e:
     st.error(str(e))
     st.stop()
@@ -147,7 +170,7 @@ if encoding == "latin-1":
 context = build_data_context(df)
 
 # A new file means a new conversation.
-file_key = f"{uploaded.name}-{uploaded.size}"
+file_key = f"{source}:{file_name}-{len(file_bytes)}"
 if st.session_state.get("file_key") != file_key:
     st.session_state.file_key = file_key
     st.session_state.messages = []

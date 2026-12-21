@@ -197,3 +197,78 @@ def test_suggestions_move_into_collapsed_expander_after_first_question(starter_a
     box.button[2].click().run()                            # and still work from there
     assert asked == [STARTERS[0], STARTERS[2]]
     assert len(at.chat_message) == 4
+
+
+# ---------- sample dataset picker (Plan Step 5) ----------
+import pandas as pd  # noqa: E402
+
+SALES = "Sample: sales (clean data)"
+MESSY = "Sample: messy orders (messy data)"
+
+
+def expected_rows(name):
+    return str(len(pd.read_csv(f"sample_data/{name}").dropna(how="all")))
+
+
+@pytest.fixture
+def picker_app(monkeypatch):
+    """App with the suggestion call and the pipeline faked, before any data is chosen."""
+    calls, asked = [], []
+    monkeypatch.setattr("agent.llm.suggest_questions",
+                        lambda context: calls.append(context) or {"text": json.dumps(STARTERS),
+                                                                 "tokens": (1, 1)})
+    monkeypatch.setattr("agent.pipeline.answer_question",
+                        lambda question, df, context, history: asked.append(question)
+                        or fake_result("Answer."))
+    at = AppTest.from_file(APP, default_timeout=30)
+    at.run()
+    return at, calls, asked
+
+
+def test_picker_offers_only_upload_and_two_demo_files(picker_app):
+    at, calls, _ = picker_app
+    assert at.radio(key="source").options == ["Upload my own CSV", SALES, MESSY]
+    assert at.radio(key="source").value == "Upload my own CSV"   # default
+    assert calls == []                                           # no LLM call before data is chosen
+
+
+def test_picker_never_lists_eval_truth_or_fresh_files():
+    import ast
+    tree = ast.parse(open(APP, encoding="utf-8").read())
+    samples = next(n.value for n in tree.body
+                   if isinstance(n, ast.Assign) and getattr(n.targets[0], "id", "") == "SAMPLES")
+    assert sorted(v.value for v in samples.values) == ["messy_orders.csv", "sales.csv"]
+
+
+@pytest.mark.parametrize("label, name", [(SALES, "sales.csv"), (MESSY, "messy_orders.csv")])
+def test_sample_dataset_loads(picker_app, label, name):
+    at, calls, _ = picker_app
+    at.radio(key="source").set_value(label).run()
+    assert not at.exception and errors_shown(at) == ""
+    assert len(at.file_uploader) == 0                            # no uploader for a sample
+    assert at.metric[0].value == expected_rows(name)             # Rows
+    assert len(calls) == 1 and len(starter_buttons(at)) == 3
+
+
+def test_switching_source_resets_chat_and_suggestions(picker_app):
+    at, calls, asked = picker_app
+    at.radio(key="source").set_value(SALES).run()
+    at.chat_input[0].set_value("Total revenue?").run()
+    assert len(at.chat_message) == 2 and len(calls) == 1
+
+    at.radio(key="source").set_value(MESSY).run()
+    assert len(at.chat_message) == 0                             # new chat
+    assert len(calls) == 2                                       # new suggestions
+
+    at.radio(key="source").set_value(SALES).run()                # back again: still a fresh chat
+    assert len(at.chat_message) == 0 and len(calls) == 3
+    assert asked == ["Total revenue?"]                           # nothing re-run on switching
+
+
+def test_switching_from_upload_to_sample_resets_chat(picker_app):
+    at, _, _ = picker_app
+    at.file_uploader[0].set_value(CSV).run()
+    at.chat_input[0].set_value("A question").run()
+    assert len(at.chat_message) == 2
+    at.radio(key="source").set_value(SALES).run()
+    assert len(at.chat_message) == 0
