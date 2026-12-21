@@ -272,3 +272,11 @@ def test_switching_from_upload_to_sample_resets_chat(picker_app):
     assert len(at.chat_message) == 2
     at.radio(key="source").set_value(SALES).run()
     assert len(at.chat_message) == 0
+
+
+# ---------- visitor note ----------
+def test_visitor_note_shown_before_any_data_is_chosen():
+    at = AppTest.from_file(APP, default_timeout=30)
+    at.run()
+    note = " ".join(i.value for i in at.info)
+    assert "sample datasets" in note and "sensitive" in note and "improve its products" in note

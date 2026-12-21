@@ -23,6 +23,12 @@ SAMPLES = {
 }
 UPLOAD = "Upload my own CSV"
 
+VISITOR_NOTE = (
+    "New here? The quickest way to try the app is one of the sample datasets. "
+    "Please don't upload sensitive or personal files: on the free tier, Google may use "
+    "submitted content to improve its products."
+)
+
 # One text, shown in both places. Keep it in step with what agent/context.py,
 # agent/llm.py and agent/pipeline.py actually send.
 PRIVACY_NOTE = (
@@ -141,6 +147,7 @@ def reset_conversation():
 
 # ---------- data source ----------
 # Upload is the default, so no LLM call happens until the visitor picks some data.
+st.info(VISITOR_NOTE)
 source = st.radio("Data", [UPLOAD, *SAMPLES], horizontal=True, key="source",
                   on_change=reset_conversation)
 if source == UPLOAD:
