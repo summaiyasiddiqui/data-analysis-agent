@@ -27,43 +27,42 @@ BLOCKED_ATTRS = {"to_csv", "to_excel", "to_pickle", "to_parquet", "to_sql",
 PATH_WRITERS = {"to_json", "to_html", "to_xml", "to_latex", "to_markdown", "to_string"}
 PATH_KEYWORDS = {"buf", "path", "path_or_buf", "path_or_buffer"}
 MAX_OUTPUT = 5000
-# Memory is limited by a watchdog in the PARENT (executor.py), which stops this process when
-# the RAM it really uses (VmRSS) is too high. An address-space cap (RLIMIT_AS) was used before,
-# but it also counts address space that is reserved and never used (thread stacks, allocator
-# arenas), and on Streamlit Cloud every question, even a simple sum, hit it.
-DEFAULT_MEMORY_LIMIT_MB = 1024
-BASELINE_MARKER = "__BASELINE_MB__"
+EXTRA_MEMORY_MB = 1024   # how much MORE memory generated code may use (Linux only)
 
 
-def parse_rss_mb(status_text: str) -> int | None:
-    """VmRSS from the text of /proc/<pid>/status, in MB (the file reports kB)."""
-    for line in status_text.splitlines():
-        if line.startswith("VmRSS:"):
-            return int(line.split()[1]) // 1024
+def _virtual_memory_bytes():
+    """This process's current virtual memory size, from /proc (Linux only), else None."""
+    try:
+        with open("/proc/self/status") as f:
+            for line in f:
+                if line.startswith("VmSize:"):
+                    return int(line.split()[1]) * 1024   # reported in kB
+    except (OSError, ValueError, IndexError):
+        pass
     return None
 
 
-def own_rss_mb() -> int | None:
-    """This process's RAM in use, in MB (Linux only), else None."""
+def limit_memory(extra_mb: int = EXTRA_MEMORY_MB) -> bool:
+    """Cap this process's memory at its current size plus extra_mb. Returns True if set.
+
+    Only where the OS supports it: needs the 'resource' module (not on Windows) and
+    /proc (Linux). Elsewhere nothing is set, and the executor's timeout is the only limit.
+    The cap is relative to the current size because numpy and pandas already reserve a lot
+    of virtual memory at import; a fixed total could be below that and break everything.
+    """
     try:
-        with open("/proc/self/status") as f:
-            return parse_rss_mb(f.read())
-    except (OSError, ValueError, IndexError):
-        return None
-
-
-def memory_error_message(limit_mb: int, baseline_mb: int | None = None,
-                         stopped_at_mb: int | None = None, kind: str = "MemoryError") -> str:
-    """Friendly and useful for diagnosis. Holds only numbers and an exception class name."""
-    details = [f"sandbox limit {limit_mb} MB"]
-    if baseline_mb is not None:
-        details.append(f"about {baseline_mb} MB was already in use by Python, the libraries "
-                       "and the data before the code ran")
-    if stopped_at_mb is not None:
-        details.append(f"stopped at about {stopped_at_mb} MB")
-    name = "MemoryError" if kind == "MemoryError" else f"MemoryError ({kind})"
-    return (f"{name}: the code needed more memory than the sandbox allows "
-            f"({'; '.join(details)}). Work on fewer rows or columns at a time.")
+        import resource
+    except ImportError:
+        return False
+    current = _virtual_memory_bytes()
+    if current is None:
+        return False
+    limit = current + extra_mb * 1024 * 1024
+    try:
+        resource.setrlimit(resource.RLIMIT_AS, (limit, limit))
+    except (ValueError, OSError):
+        return False
+    return True
 
 
 def is_blocked_attr(name: str) -> bool:
@@ -127,19 +126,12 @@ SAFE_BUILTIN_NAMES = ["print", "len", "range", "sum", "min", "max", "abs", "roun
 
 def main():
     payload = json.loads(sys.stdin.read())
-    limit_mb = payload.get("memory_limit_mb", DEFAULT_MEMORY_LIMIT_MB)
-    baseline = None
     result = {"ok": True, "output": "", "error": None, "fig_json": None}
     try:
         df = pd.read_pickle(payload["df_path"])   # we wrote this file ourselves
         tree = ast.parse(payload["code"])
         check_code(tree)
-        # Tell the parent how much RAM was in use before the generated code runs (Linux),
-        # so a memory error can say how much of the limit the start-up already took.
-        baseline = own_rss_mb()
-        if baseline is not None:
-            sys.stderr.write(f"{BASELINE_MARKER}{baseline}\n")
-            sys.stderr.flush()
+        limit_memory()   # after the data is loaded, before the generated code runs
 
         safe_builtins = {n: getattr(builtins, n) for n in SAFE_BUILTIN_NAMES}
         safe_builtins["__import__"] = safe_import
@@ -154,9 +146,10 @@ def main():
         fig = env.get("fig")
         if fig is not None and hasattr(fig, "to_json"):
             result["fig_json"] = fig.to_json()
-    except MemoryError as e:   # also pyarrow's ArrowMemoryError, a MemoryError subclass
+    except MemoryError:
         result["ok"] = False
-        result["error"] = memory_error_message(limit_mb, baseline, kind=type(e).__name__)
+        result["error"] = (f"MemoryError: the code needed more memory than the sandbox allows "
+                           f"(about {EXTRA_MEMORY_MB} MB). Work on fewer rows or columns at a time.")
     except Exception as e:
         result["ok"] = False
         result["error"] = f"{type(e).__name__}: {e}"
