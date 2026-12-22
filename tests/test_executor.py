@@ -153,41 +153,88 @@ def test_checker_allows_markdown_and_xml_without_a_path(code):
     check_code(ast.parse(code))   # raises ValueError if refused
 
 
-# ---------- memory limit (Linux only) ----------
+# ---------- memory watchdog (Linux; tested everywhere with a fake /proc) ----------
 import sys  # noqa: E402
-import types  # noqa: E402
+import time  # noqa: E402
 
-from agent import sandbox_runner  # noqa: E402
-
-
-def fake_resource(calls):
-    mod = types.ModuleType("resource")
-    mod.RLIMIT_AS = 9
-    mod.setrlimit = lambda kind, limits: calls.append((kind, limits))
-    return mod
+from agent import executor  # noqa: E402
+from agent.sandbox_runner import memory_error_message, parse_rss_mb  # noqa: E402
 
 
-def test_memory_limit_skipped_without_resource_module(monkeypatch):
-    monkeypatch.setitem(sys.modules, "resource", None)   # makes 'import resource' fail, as on Windows
-    assert sandbox_runner.limit_memory() is False
+def fake_proc(mb):
+    """A fake /proc/<pid>/status reader that reports the given RAM in use."""
+    return lambda pid: f"Name:\tpython\nVmPeak:\t 9999999 kB\nVmRSS:\t {mb * 1024} kB\n"
 
 
-def test_memory_limit_skipped_without_proc(monkeypatch):
-    calls = []
-    monkeypatch.setitem(sys.modules, "resource", fake_resource(calls))
-    monkeypatch.setattr(sandbox_runner, "_virtual_memory_bytes", lambda: None)   # e.g. macOS
-    assert sandbox_runner.limit_memory() is False and calls == []
+def no_proc(pid):
+    raise FileNotFoundError("/proc does not exist")      # Windows and macOS
 
 
-def test_memory_limit_is_current_size_plus_extra(monkeypatch):
-    calls = []
-    monkeypatch.setitem(sys.modules, "resource", fake_resource(calls))
-    monkeypatch.setattr(sandbox_runner, "_virtual_memory_bytes", lambda: 500 * 2**20)
-    assert sandbox_runner.limit_memory(extra_mb=1024) is True
-    assert calls == [(9, ((500 + 1024) * 2**20, (500 + 1024) * 2**20))]
+def test_rss_parsed_from_status_text():
+    assert parse_rss_mb(fake_proc(300)(1)) == 300
+    assert parse_rss_mb("Name:\tpython\n") is None
 
 
-@pytest.mark.skipif(sys.platform != "linux", reason="memory limit only exists on Linux")
+def test_rss_is_none_without_proc(monkeypatch):
+    monkeypatch.setattr(executor, "_read_status", no_proc)
+    assert executor.rss_mb(123) is None
+
+
+def test_watchdog_off_without_proc(monkeypatch):
+    monkeypatch.setattr(executor, "_read_status", no_proc)
+    r = executor.run_code(df, "print(df['a'].sum())")
+    assert r["ok"] and r["output"].strip() == "6"
+
+
+def test_watchdog_stops_child_over_the_limit(monkeypatch):
+    monkeypatch.setattr(executor, "_read_status", fake_proc(2000))
+    start = time.monotonic()
+    r = executor.run_code(df, "while True: pass", timeout=30)
+    assert not r["ok"] and r["error"].startswith("MemoryError")
+    assert "sandbox limit 1024 MB" in r["error"] and "stopped at about 2000 MB" in r["error"]
+    assert time.monotonic() - start < 20                   # stopped by memory, not the timeout
+
+
+def test_watchdog_limit_is_configurable(monkeypatch):
+    monkeypatch.setattr(executor, "_read_status", fake_proc(600))
+    assert executor.run_code(df, "print(1)", memory_limit_mb=1024)["ok"]
+    r = executor.run_code(df, "print(1)", memory_limit_mb=500)
+    assert not r["ok"] and "sandbox limit 500 MB" in r["error"]
+
+
+def test_timeout_still_works_with_watchdog(monkeypatch):
+    monkeypatch.setattr(executor, "_read_status", fake_proc(200))
+    r = executor.run_code(df, "while True: pass", timeout=3)
+    assert not r["ok"] and r["error"] == "Timed out after 3 seconds."
+
+
+def test_baseline_line_is_read_and_removed_from_stderr():
+    baseline, rest = executor._split_baseline("__BASELINE_MB__187\nTraceback: boom\n")
+    assert baseline == 187 and rest == "Traceback: boom\n"
+    assert executor._split_baseline("no marker\n") == (None, "no marker\n")
+
+
+def test_memory_message_has_limit_baseline_and_peak():
+    msg = memory_error_message(1024, baseline_mb=180, stopped_at_mb=1100)
+    assert "sandbox limit 1024 MB" in msg and "about 180 MB was already in use" in msg
+    assert "stopped at about 1100 MB" in msg
+    assert "already in use" not in memory_error_message(1024)   # no baseline off Linux
+
+
+def test_memory_error_inside_the_child_names_its_type():
+    r = run_code(df, "x = [0] * (10 ** 12)")               # MemoryError raised at once, no RAM used
+    assert not r["ok"] and r["error"].startswith("MemoryError")
+    assert "sandbox limit 1024 MB" in r["error"]
+
+
+def test_memory_message_holds_no_secrets(monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "test-not-a-real-key")
+    monkeypatch.setattr(executor, "_read_status", fake_proc(2000))
+    r = executor.run_code(df, "while True: pass", timeout=30)
+    assert "test-not-a-real-key" not in r["error"]
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="the watchdog reads /proc, which only Linux has")
 def test_large_allocation_fails_cleanly_on_linux():
     r = run_code(df, "x = np.ones(400_000_000)\nprint(x.sum())")   # about 3.2 GB
     assert not r["ok"] and "MemoryError" in r["error"]
