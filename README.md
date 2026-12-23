@@ -21,9 +21,10 @@ Code written by the model runs in `agent/sandbox_runner.py`, in a separate Pytho
 - **This is a blocklist, not true isolation.** It stops the file and system routes we know
   about. A route we haven't found could still read or write files. Treat it as one layer of
   defence, not as a security boundary.
-- **The memory limit only works on Linux.** There, the sandbox caps memory at its size after
-  start-up plus 1 GB, so one huge allocation fails with a clear `MemoryError`. Windows and
-  macOS have no such cap: only the 15-second timeout stops runaway code, and a single large
-  allocation can use all available memory. The Linux limit hasn't been verified on a Linux
-  machine yet: its end-to-end test
-  (`tests/test_executor.py::test_large_allocation_fails_cleanly_on_linux`) only runs on Linux.
+- **The memory limit only works on Linux, and it is not a hard limit.** The app measures
+  the sandbox's RAM use (VmRSS from `/proc`) by polling it from the parent process every
+  0.05 seconds, and stops the sandbox above 1 GB with a clear `MemoryError`. Because it
+  polls, a very fast allocation can overshoot the limit before it is stopped. If that
+  exhausts the container's memory, the app restarts, and the in-memory daily request
+  counter resets with it. On Windows and macOS memory is not checked at all: only the
+  15-second timeout stops runaway code.
